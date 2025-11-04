@@ -1,0 +1,43 @@
+{
+  "Rule1": {
+    "Mob list": "List for Raid: Zombies",
+    "Break soft blocks": true,
+    "Required tool for soft blocks": false,
+    "Soft blocks break speed multiplier": 50,
+    "Soft blocks break speed multiplier (without tool)": 20,
+    "Break stone blocks": true,
+    "Required tool for stone blocks": false,
+    "Stone blocks break speed multiplier": 200,
+    "Stone blocks break speed multiplier (without tool)": 80,
+    "Allow turret blocks destroying": true,
+    "Required tool for turret destroying": true,
+    "Turret blocks break speed": 40,
+    "Use turret block hardness": true,
+    "Conditions": {
+      "Group1": {
+        "Dimensions": "ALL",
+        "difficulty": [280, "x"]
+      },
+      "Group2": {
+        "stages": ["+midgame", "+doom", "-earlygame"]
+      },
+      "Group3": {
+        "Dimensions": [0, -1, 10]
+      }
+    }
+  },
+
+  "Feral": {
+    "Mob list": "Humanoid parasites",
+    "Break soft blocks": true,
+    "Break stone blocks": true,
+    "Required tool for stone blocks": false,
+    "Stone blocks break speed multiplier": 200,
+    "Stone blocks break speed multiplier (without tool)": 80,
+    "Conditions": {
+      "Group1": {
+        "Dimensions": [0]
+      }
+    }
+  }
+}

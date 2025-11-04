@@ -1,0 +1,12 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "particle": "bacchanalianmobs:blocks/dense_redstone_block",
+    "down": "bacchanalianmobs:blocks/dense_redstone_block",
+    "up": "bacchanalianmobs:blocks/dense_redstone_block",
+    "north": "bacchanalianmobs:blocks/dense_redstone_block",
+    "south": "bacchanalianmobs:blocks/dense_redstone_block",
+    "west": "bacchanalianmobs:blocks/dense_redstone_block",
+    "east": "bacchanalianmobs:blocks/dense_redstone_block"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "Rule 1 - Overworld": {
+    "Default difficulty": 0,
+    "Conditions": {
+      "Overworld": {
+        "Dimensions": [0]
+      }
+    }
+  },
+  "Rule 2 - The Nether": {
+    "Default difficulty": 300,
+    "Conditions": {
+      "Nether": {
+        "Dimensions": [1]
+      }
+    }
+  }
+}

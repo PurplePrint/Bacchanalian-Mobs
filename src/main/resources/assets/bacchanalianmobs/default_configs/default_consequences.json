@@ -1,0 +1,46 @@
+{
+  "Defense": {
+    "Rule n1": {
+      "Mob list": "All suitable Undead",
+      "Only for player": true,
+      "Range attacks too": false,
+      "Conditions": {
+        "ConditionSet1": {
+          "Dimensions": [0, 10],
+          "chance": 50
+        }
+      },
+      "Effects": {
+        "Hunger": {
+          "Effect": "minecraft:hunger",
+          "Duration": 200,
+          "Multipliers - Duration": [
+            "Difficulty-based N1"
+          ],
+          "Level": 1,
+          "Multipliers - Level": [
+            "Difficulty-based N1"
+          ],
+          "Conditions": {
+            "Chance": {
+              "chance": 80
+            }
+          }
+        },
+        "Nausea n2": {
+          "Effect": "minecraft:nausea",
+          "Duration": 160,
+          "Level": 1,
+          "Conditions": {
+            "Chance": {
+              "chance": 60
+            }
+          }
+        }
+      }
+    }
+  },
+  "Offense": {
+
+  }
+}

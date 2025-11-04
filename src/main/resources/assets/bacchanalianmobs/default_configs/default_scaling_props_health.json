@@ -1,0 +1,39 @@
+{
+  "Rules": {
+    "Test multiple rules": {
+      "Mob list": "List for Raid: Zombies",
+      "Simple scale": 0.5,
+      "Conditions": {
+        "a": {
+          "yRange": [65, 140]
+        }
+      }
+    },
+    "First": {
+      "Mob list": "Generic list",
+      "Multipliers - Health": [
+        "Scale by Difficulty"
+      ],
+      "Conditions": {
+        "Set1": {
+          "Dimensions": [0]
+        },
+        "Set2": {
+          "Dimensions": [-1],
+          "yRange": [0, 90]
+        }
+      }
+    },
+    "Second": {
+      "Mob list": "Animals",
+      "Multipliers - Health": [
+        "Scale by Difficulty"
+      ],
+      "Conditions": {
+        "Set1": {
+          "Dimensions": [0]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "Rule n1": {
+    "Mob list": "ALL_REASONABLE",
+    "Beacon": true,
+    "Conditions": {
+      "Set n1": {
+        "Dimensions": [0]
+      }
+    }
+  }
+}

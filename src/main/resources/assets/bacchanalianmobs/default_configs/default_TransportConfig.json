@@ -1,0 +1,15 @@
+{
+  "Rule1": {
+    "Conditions": {
+      "Set1": {
+        "Dimensions": [0, 1]
+      }
+    },
+    "Mob list": "Generic list",
+    "AllowFlight": true,
+    "ForceToFlight": false,
+    "FlightSpeed": 12.0,
+    "AllowBoat": false,
+    "BoatSpeed": 15.0
+  }
+}

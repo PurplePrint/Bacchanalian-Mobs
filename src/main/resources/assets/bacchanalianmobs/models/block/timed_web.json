@@ -1,0 +1,6 @@
+{
+    "parent": "block/cross",
+    "textures": {
+        "cross": "bacchanalianmobs:block/timed_web"
+    }
+}

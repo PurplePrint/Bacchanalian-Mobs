@@ -1,0 +1,112 @@
+{
+	"Appointments": {
+		"Meele_n1": {
+			"Type": "MAIN_HAND",
+			"Basic Chance": 10,
+			"Item Group Name": "spartan weaponry for early game N2",
+//			"Difficulty Multiplier": {
+//				"Difficulty Min": 120,
+//				"Difficulty Max": 600,
+//				"Target Difficulty": 300
+//			}
+			"Multipliers - Basic Chance": [
+				"Scale by Difficulty"
+			]
+		},
+		"Meele_additional": {
+			"Type": "OFF_HAND",
+			"Basic Chance": 100,
+			"Item Group Name": "Axe"
+		},
+		"Armor for chest n1": {
+			"Type": "CHEST",
+			"Basic Chance": 100,
+			"Item Group Name": "Chest Item - n1"
+		},
+		"Vanilla-like armor": {
+			"Type": "CHEST",
+			"Basic chance": 20,
+			"Item Group Name": "Vanilla-like Chest - n1",
+//			"Difficulty Multiplier": {
+//				"Difficulty Min": 80,
+//				"Difficulty Max": 320,
+//				"Target Difficulty": 80
+//			}
+			"Multipliers - Basic Chance": [
+				"Scale by Difficulty"
+			]
+		}
+	},
+
+	"Item Groups": {
+		"spartan weaponry for early game N2": [
+			["minecraft:diamond_shovel", 50, 30, 200, 50, 60],
+			["minecraft:iron_sword", 75]
+		],
+		"Axe": [
+			["minecraft:diamond_axe", 100]
+		],
+		"Chest Item - n1": [
+			["techguns:t4_praetor_chestplate", 25],
+			["techguns:t4_power_chestplate", 25],
+			["techguns:t3_combat_chestplate", 25],
+			["techguns:t3_miner_chestplate", 25]
+		],
+		"Vanilla-like Chest - n1": [
+			["minecraft:chainmail_chestplate", 20],
+			["minecraft:iron_chestplate", 35],
+			["minecraft:diamond_chestplate", 20]
+		]
+	},
+
+	"Rules": {
+		"Meele weapon mobs": {
+			"Mob list": "ALL_REASONABLE",
+			"Appointments": {
+				"MAIN_HAND": "Meele_n1",
+				"OFF_HAND": "NONE",
+				"HEAD": "NONE",
+				"CHEST": "NONE",
+				"LEGS": "NONE",
+				"FEET": "NONE"
+			},
+			"Conditions": {
+				"Group1": {
+					"yRange": [80, "x"]
+				}
+			}
+		},
+		"Armor - 1": {
+			"Mob list": "List for Raid: Zombies",
+			"Appointments": {
+				"MAIN_HAND": "NONE",
+				"OFF_HAND": "NONE",
+				"HEAD": "NONE",
+				"CHEST": "Armor for chest n1",
+				"LEGS": "NONE",
+				"FEET": "NONE"
+			},
+			"Conditions": {
+				"n1": {
+					"difficulty": [80, "x"],
+					"yRange": [0, 85],
+					"chance": 75
+				},
+				"n2": {
+					"chance": 3
+				}
+			}
+		},
+		"Chest armor for all": {
+			"Mob list": "Humanoids for armor",
+			"Appointments": {
+				"MAIN_HAND": "NONE",
+				"OFF_HAND": "NONE",
+				"HEAD": "NONE",
+				"CHEST": "Armor for chest n1",
+				"LEGS": "NONE",
+				"FEET": "NONE"
+			}
+		}
+	}
+}

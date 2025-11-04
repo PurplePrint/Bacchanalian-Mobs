@@ -1,0 +1,740 @@
+{
+  "General Blacklist": {
+    "ModIDs": [
+
+    ],
+    "Entities": [
+
+    ]
+  },
+
+
+  "Player": {
+    "Entities": [
+      "minecraft:player"
+    ]
+  },
+
+
+  "List for potions first": {
+    "Entities": [
+      "minecraft:cow",
+      "minecraft:skeleton"
+    ]
+  },
+
+
+  "All suitable enemies": {
+    "Better Pathfinding": true,
+    "Async Navigator": true,
+    "Ladder Climbing": true,
+    "ModIDs": [
+      "srparasites",
+      "techguns",
+      "iceandfire",
+      "mod_lavacow",
+      "da",
+      "TEMPORARY_ADDED_MODS_BELOW",
+      "arpg",
+      "thaumcraft",
+      "thaumadditions",
+      "mocreatures",
+      "betterendforge",
+      "ee",
+      "betternether",
+      "nb",
+      "coroutil",
+      "cyberware",
+      "iceandfire",
+      "oe",
+      "quark",
+      "magma_monsters"
+    ],
+    "Entities": [
+      "minecraft:spider",
+      "minecraft:cave_spider",
+      "spiderstpo:better_spider",
+      "spiderstpo:better_cave_spider",
+      "minecraft:creeper",
+      "minecraft:enderman",
+      "minecraft:endermite",
+      "minecraft:shulker",
+      "minecraft:blaze",
+      "minecraft:wither_skeleton",
+      "minecraft:ghast",
+      "minecraft:magma_cube",
+      "minecraft:zombie_pigman",
+      "minecraft:witch",
+      "minecraft:vex",
+      "minecraft:vindication_illager",
+      "minecraft:evocation_illager",
+      "minecraft:illusion_illager",
+      "minecraft:guardian"
+    ],
+    "Lists": [
+      "Vanilla Undead"
+    ]
+  },
+
+
+  "All humanoids": {
+    "Lists": [
+      "All hostile humanoid",
+      "All neutral humanoids",
+      "All passive humanoids",
+      "Humanoids - other"
+    ],
+    "Entities": [
+
+    ]
+  },
+
+  "All hostile humanoid": {
+    "Lists": [
+      "Techguns - All humanoid enemies",
+      "Humanoid parasites"
+    ],
+    "Entities": [
+      "thaumcraft:cultistcleric",
+      "thaumcraft:cultistknight"
+    ]
+  },
+
+  "All neutral humanoids": {
+    "Entities": [
+
+    ]
+  },
+
+  "All passive humanoids": {
+    "Entities": [
+      "minecraft:villager"
+    ]
+  },
+
+  "Humanoids - other": {
+    "Entities": [
+
+    ]
+  },
+
+  "Humanoids for armor": {
+    "Entities": [
+      "minecraft:zombie",
+      "minecraft:husk",
+      "minecraft:skeleton",
+      "minecraft:stray",
+      "minecraft:zombie_villager",
+      "minecraft:zombie_pigman"
+    ]
+  },
+
+
+  "List for Riding": {
+    "Entities": [
+      "minecraft:zombie",
+      "minecraft:husk",
+      "minecraft:skeleton",
+      "minecraft:stray",
+      "minecraft:zombie_villager"
+    ],
+    "Lists": [
+      "Techguns - Low-level humanoids",
+      "Techguns - Army",
+      "Techguns - Humans"
+    ]
+  },
+
+
+  "All Undead": {
+    "Entities": [
+
+    ],
+    "Lists": [
+      "Vanilla Undead",
+      "Other Undead",
+      "Fish's Undead Rising - Undead mobs",
+      "Techguns - Undead"
+    ]
+  },
+
+  "All suitable Undead": {
+    "Lists": [
+      "Vanilla Undead",
+      "Other Undead",
+      "Fish's Undead Rising - Undead mobs"
+    ]
+  },
+
+  "Vanilla Undead": {
+    "Entities": [
+      "minecraft:zombie",
+      "minecraft:husk",
+      "minecraft:skeleton",
+      "minecraft:stray",
+      "minecraft:zombie_villager"
+    ],
+    "Lists": [
+      "Undead Mounts - Vanilla"
+    ]
+  },
+
+  "Undead Mounts - Vanilla": {
+    "Entities": [
+      "minecraft:zombie_horse",
+      "minecraft:skeleton_horse"
+    ]
+  },
+
+  "Other Undead": {
+    "Entities": [
+      "oe:drowned",
+      "thaumcraft:brainyzombie",
+      "primitivemobs:skeleton_warrior"
+    ]
+  },
+
+
+  "Fish's Undead Rising - All": {
+    "ModIDs": [
+      "mod_lavacow"
+    ]
+  },
+
+  "Fish's Undead Rising - All suitable": {
+    "Entities": [
+
+    ],
+    "Lists": [
+      "Fish's Undead Rising - Undead mobs",
+      "Fish's Undead Rising - Ghosts",
+      "Fish's Undead Rising - Flaming mobs"
+    ]
+  },
+
+  "Fish's Undead Rising - Passive mobs": {
+    "Entities": [
+      "mod_lavacow:lavacow",
+      "mod_lavacow:ghostray"
+    ]
+  },
+
+  "Fish's Undead Rising - Animals": {
+    "Entities": [
+      "mod_lavacow:raven"
+    ]
+  },
+
+  "Fish's Undead Rising - Undead mobs": {
+    "Entities": [
+
+    ],
+    "Lists": [
+      "Fish's Undead Rising - Common Undead",
+      "Fish's Undead Rising - Strong Undead",
+      "Fish's Undead Rising - Flying Undead",
+      "Fish's Undead Rising - Frozen Undead"
+    ]
+  },
+
+  "Fish's Undead Rising - Common Undead": {
+    "Entities": [
+      "mod_lavacow:unburied",
+      "mod_lavacow:mycosis",
+      "mod_lavacow:mummy",
+      "mod_lavacow:foglet",
+      "mod_lavacow:undeadswine",
+      "mod_lavacow:scarecrow"
+    ]
+  },
+
+  "Fish's Undead Rising - Strong Undead": {
+    "Entities": [
+      "mod_lavacow:undertaker"
+    ]
+  },
+
+  "Fish's Undead Rising - Flying Undead": {
+    "Entities": [
+      "mod_lavacow:avaton",
+      "mod_lavacow:banshee",
+      "mod_lavacow:sea_hag"
+    ]
+  },
+
+  "Fish's Undead Rising - Frozen Undead": {
+    "Entities": [
+      "mod_lavacow:forsaken",
+      "mod_lavacow:frigid",
+      "mod_lavacow:pingu"
+    ]
+  },
+
+  "Fish's Undead Rising - Ghosts": {
+    "Entities": [
+      "mod_lavacow:ghost_swarmer",
+      "mod_lavacow:grave_robber_ghost",
+      "mod_lavacow:wraith"
+    ]
+  },
+
+  "Fish's Undead Rising - Flaming mobs": {
+    "Entities": [
+      "mod_lavacow:imp"
+    ]
+  },
+
+
+  "Magma Monsters - all mobs": {
+    "ModIDs": [
+      "magma_monsters"
+    ]
+  },
+
+  "Magma Monsters - blazing mobs": {
+    "Entities": [
+
+    ]
+  },
+
+
+  "Techguns - All": {
+    "ModIDs": [
+      "techguns"
+    ]
+  },
+
+  "Techguns - All humanoid enemies": {
+    "Lists": [
+      "Techguns - Low-level humanoids",
+      "Techguns - Mid-level humanoids",
+      "Techguns - High-level humanoids",
+      "Techguns - Humans",
+      "Techguns - Army",
+      "Techguns - Special humans",
+      "Techguns - Other humanoids"
+    ]
+  },
+
+  "Techguns - Low-level humanoids": {
+    "Lists": [
+      "Techguns - Undead"
+    ]
+  },
+
+  "Techguns - Mid-level humanoids": {
+    "Entities": [
+      "techguns:bandit",
+      "techguns:psychosteve",
+      "techguns:zombiepigmansoldier"
+    ],
+    "Lists": [
+      "Techguns - Army"
+    ]
+  },
+
+  "Techguns - High-level humanoids": {
+    "Entities": [
+      "techguns:outcast",
+      "techguns:supermutantbasic",
+      "techguns:stormtrooper"
+    ]
+  },
+
+  "Techguns - Humans": {
+    "Entities": [
+      "techguns:bandit",
+      "techguns:psychosteve",
+      "techguns:outcast",
+      "techguns:stormtrooper"
+    ],
+    "Lists": [
+      "Techguns - Army",
+      "Techguns - Special humans"
+    ]
+  },
+
+  "Techguns - Army": {
+    "Entities": [
+      "techguns:armysoldier",
+      "techguns:commando"
+    ]
+  },
+
+  "Techguns - Special humans": {
+    "Entities": [
+      "techguns:dictatordave"
+    ]
+  },
+
+  "Techguns - Other humanoids": {
+    "Entities": [
+      "techguns:supermutantbasic"
+    ]
+  },
+
+  "Techguns - Undead": {
+    "Entities": [
+      "techguns:skeletonsoldier",
+      "techguns:zombiefarmer",
+      "techguns:zombieminer",
+      "techguns:zombiesoldier",
+      "techguns:zombiepoliceman"
+    ]
+  },
+
+  "Techguns - Nether humanoids": {
+    "Entities": [
+      "techguns:zombiepigmansoldier"
+    ]
+  },
+
+  "Techguns - Helicopter": {
+    "Entities": [
+      "techguns:attackhelicopter"
+    ]
+  },
+
+
+  "Parasites - All": {
+    "ModIDs": [
+      "srparasites"
+    ]
+  },
+
+  "Parasites - All suitable": {
+    "Lists": [
+      "High-level Parasites",
+      "Parasites - assim.",
+      "Parasites - feral",
+      "Parasite - assim. Heads"
+    ]
+  },
+
+  "High-level Parasites": {
+    "Lists": [
+      "Parasites - Pure",
+      "Parasites - Preeminent",
+      "Parasites - Ancient"
+    ],
+    "Entities": [
+      "srparasites:sim_dragone"
+    ]
+  },
+
+  "Parasites - Assim.": {
+    "Entities": [
+      "srparasites:sim_adventurer",
+      "srparasites:sim_bear",
+      "srparasites:sim_bigspider",
+      "srparasites:sim_cow",
+      "srparasites:sim_dolphin",
+      "srparasites:sim_dragone",
+      "srparasites:sim_enderman",
+      "srparasites:sim_evoker",
+      "srparasites:sim_fish",
+      "srparasites:sim_horse",
+      "srparasites:sim_human",
+      "srparasites:sim_ocelot",
+      "srparasites:sim_pig",
+      "srparasites:sim_sheep",
+      "srparasites:sim_squid",
+      "srparasites:sim_villager",
+      "srparasites:sim_vindicator",
+      "srparasites:sim_witch",
+      "srparasites:sim_wolf"
+    ]
+  },
+
+  "Parasites - feral": {
+    "Entities": [
+      "srparasites:fer_bear",
+      "srparasites:fer_cow",
+      "srparasites:fer_dolphin",
+      "srparasites:fer_enderman",
+      "srparasites:fer_fish",
+      "srparasites:fer_horse",
+      "srparasites:fer_human",
+      "srparasites:fer_pig",
+      "srparasites:fer_sheep",
+      "srparasites:fer_villager",
+      "srparasites:feral_wolf"
+    ]
+  },
+
+  "Parasite - Assim. Heads": {
+    "Entities": [
+      "srparasites:sim_adventurerhead",
+      "srparasites:sim_humanhead",
+      "srparasites:sim_villagerhead",
+      "srparasites:sim_horsehead",
+      "srparasites:sim_wolfhead",
+      "srparasites:sim_cowhead",
+      "srparasites:sim_pighead",
+      "srparasites:sim_sheephead",
+      "srparasites:sim_endermanhead",
+      "srparasites:sim_dragonehead",
+      "srparasites:sim_dolphin_head",
+      "srparasites:sim_ocelot_head",
+      "srparasites:sim_vindicator_head",
+      "srparasites:sim_witch_head"
+    ]
+  },
+
+  "Parasites - Primitive": {
+    "Entities": [
+      "srparasites:pri_arachnida",
+      "srparasites:pri_bolster",
+      "srparasites:pri_devourer",
+      "srparasites:pri_hammerhead",
+      "srparasites:pri_longarms",
+      "srparasites:pri_manducater",
+      "srparasites:pri_reeker",
+      "srparasites:pri_summoner",
+      "srparasites:pri_tozoon",
+      "srparasites:pri_vermin",
+      "srparasites:pri_yelloweye"
+    ]
+  },
+
+  "Parasites - Adapted": {
+    "Entities": [
+      "srparasites:ada_arachnida",
+      "srparasites:ada_bolster",
+      "srparasites:ada_devourer",
+      "srparasites:ada_hammerhead",
+      "srparasites:ada_longarms",
+      "srparasites:ada_manducater",
+      "srparasites:ada_reeker",
+      "srparasites:ada_summoner",
+      "srparasites:ada_tozoon",
+      "srparasites:ada_vermin",
+      "srparasites:ada_yelloweye"
+    ]
+  },
+
+  "Parasites - Pure": {
+    "Entities": [
+      "srparasites:grunt",
+      "srparasites:marauder",
+      "srparasites:bomber_light",
+      "srparasites:overseer",
+      "srparasites:monarch",
+      "srparasites:vigilante",
+      "srparasites:overseer"
+    ]
+  },
+
+  "Parasites - Preeminent": {
+    "Entities": [
+      "srparasites:bogle",
+      "srparasites:wraith",
+      "srparasites:haunter",
+      "srparasites:carrier_colony",
+      "srparasites:bomber_heavy",
+      "srparasites:succor"
+    ]
+  },
+
+  "Parasites - Ancient": {
+    "Entities": [
+      "srparasites:anc_dreadnaut",
+      "srparasites:anc_overlord"
+    ]
+  },
+
+  "Humanoid parasites": {
+    "Entities": [
+      "srparasites:fer_human",
+      "srparasites:sim_human",
+      "srparasites:sim_villager",
+      "srparasites:fer_villager",
+      "srparasites:sim_adventurer",
+      "srparasites:sim_witch",
+      "srparasites:sim_evoker",
+      "srparasites:sim_vindicator"
+    ]
+  },
+
+  "Parasites - Support": {
+    "Entities": [
+      "srparasites:succor"
+    ]
+  },
+
+  "Interesting Creatures": {
+    "Better Pathfinding": false,
+    "Async Navigator": false,
+    "ModIDs": [
+      "iceandfire",
+      "mod_lavacow",
+      "mocreatures"
+    ],
+    "Entities": [
+      "primitivemobs:harpy"
+    ]
+  },
+
+  "ALL_REASONABLE": {
+    "ModIDs": [
+      "srparasites",
+      "techguns"
+    ],
+    "Entities": [
+      "minecraft:zombie",
+      "minecraft:skeleton",
+      "minecraft:spider",
+      "techguns:zombiefarmer",
+      "techguns:zombiesoldier",
+      "techguns:zombieminer"
+    ]
+  },
+  "List n1": {
+    "Blacklist": false,
+    "ModIDs": [
+      "srparasites"
+    ],
+    "Entities": [
+      "minecraft:silverfish"
+    ]
+  },
+  "Generic list": {
+    "Blacklist": false,
+    "Entities": [
+      "minecraft:zombie",
+      "minecraft:skeleton",
+      "minecraft:spider"
+    ]
+  },
+  "Player victim": {
+    "Entities": [
+      "minecraft:player"
+    ]
+  },
+  "Attackers n1": {
+    "Blacklist": false,
+    "Entities": [
+      "minecraft:creeper",
+      "minecraft:spider"
+    ]
+  },
+  "Animals": {
+    "Better Pathfinding": true,
+    "Async Navigator": true,
+    "Entities": [
+      "minecraft:wolf",
+      "minecraft:ocelot",
+      "minecraft:pig",
+      "minecraft:sheep",
+      "minecraft:cow",
+      "minecraft:chicken",
+      "minecraft:llama",
+      "minecraft:horse",
+      "minecraft:donkey",
+      "minecraft:mule",
+      "minecraft:rabbit",
+      "minecraft:polar_bear",
+      "minecraft:parrot",
+      "mod_lavacow:lavacow",
+      "mod_lavacow:raven",
+      "oe:dolphin",
+      "oe:crab",
+      "primitivemobs:chameleon",
+      "primitivemobs:dodo",
+      "primitivemobs:filch_lizard"
+    ],
+    "ModIDs": [
+      "animania"
+    ]
+  },
+
+  "Pork": {
+    "Entities": [
+      "minecraft:pig"
+    ]
+  },
+  "Parasites first": {
+    "Entities": [
+      "srparasites:ada_bolster",
+      "srparasites:ada_yelloweye",
+      "srparasites:warden",
+      "srparasites:ada_arachnida",
+      "srparasites:rupter",
+      "srparasites:bogle",
+      "srparasites:ada_manducater"
+    ]
+  },
+  "List for Raid: Zombies": {
+    "Entities": [
+      "minecraft:zombie",
+      "minecraft:skeleton"
+    ]
+  },
+  "List for leap": {
+    "Lists": [
+      "Single spider",
+      "Single creeper",
+      "Techguns - Humans",
+      "Vanilla Undead"
+    ]
+  },
+  "Single enderman": {
+    "Entities": [
+      "minecraft:enderman"
+    ]
+  },
+  "Single creeper": {
+    "Entities": [
+      "minecraft:creeper"
+    ]
+  },
+  "More creepers": {
+    "Entities": [
+      "primitivemobs:festive_creeper",
+      "primitivemobs:rocket_creeper",
+      "primitivemobs:support_creeper"
+    ],
+    "Lists": [
+      "Single creeper"
+    ]
+  },
+  "Single spider": {
+    "Entities": [
+      "minecraft:spider",
+      "minecraft:cave_spider",
+      "spiderstpo:better_spider",
+      "spiderstpo:better_cave_spider",
+      "primitivemobs:mother_spider",
+      "primitivemobs:baby_spider"
+    ]
+  },
+  "Single blaze": {
+    "Entities": [
+      "minecraft:blaze",
+      "primitivemobs:blazing_juggernaut"
+    ]
+  },
+  "Creatures of the Fire element": {
+    "Entities": [
+      "primitivemobs:flame_spewer"
+    ],
+    "Lists": [
+      "Single blaze",
+      "Fish's Undead Rising - Flaming mobs",
+      "Magma Monsters - all mobs"
+    ]
+  },
+  "Zombies only": {
+    "Entities": [
+      "minecraft:zombie",
+      "techguns:zombiefarmer",
+      "techguns:zombiesoldier",
+      "techguns:zombieminer"
+    ]
+  },
+  "Single Husk": {
+    "Entities": [
+      "minecraft:husk"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+	"Rules": {
+		"Rule n1": {
+			"Mob list": "List for potions first",
+			"Effects": {
+				"Slowness": {
+					"EffectID": "minecraft:slowness",
+					"Level": 1,
+					"Multipliers - Level": [
+						"Scale by Difficulty"
+					],
+					"Sequence type - Duration": "SRParasites evolution phases",
+					"Sequence name - Duration": "SRP Phases - Basic",
+					"Sequence - Duration": [10, 10, 15, 15, 20, 22, 24, 30, 40],
+					"Default Sequence value - Duration": 1,
+					"Particles": true
+				},
+				"Regeneration": {
+					"EffectID": "minecraft:regeneration",
+					"Level": 2,
+					"Particles": true
+				}
+			},
+			"Conditions": {
+				"1": {
+					"Dimensions": "ALL",
+					"Biomes": ["minecraft:void", "minecraft:desert", "minecraft:plains"],
+					"Evolution phases": [0, 1, 2]
+				}
+			}
+		}
+	}
+}

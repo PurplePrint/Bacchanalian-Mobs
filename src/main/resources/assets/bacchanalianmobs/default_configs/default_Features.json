@@ -1,0 +1,144 @@
+{
+  "Rules": {
+    "Jump over": {
+      "Mob list": "All suitable enemies",
+      "Features": {
+        "JumpOverPit": {
+          "Fall Safety check enabled": true,
+          "Path Shortening enabled": true,
+          "Path length Threshold": 20,
+          "LongLeap": {
+            "MinDistanceToLeap": 12,
+            "FlightTime": 3.0,
+            "FocusTimer": 4,
+            "SightAngleToFocus": 25,
+            "TorsoAngleToFocus": 80
+          }
+        }
+      }
+    },
+
+    "Generic": {
+      "Mob list": "All suitable enemies",
+      "Features": {
+        "AvoidExplosions": true,
+        "Contusion": {
+          "MaxDistance": 10,
+          "MaxDuration": 600,
+          "DurationMultiplier": 1.0
+        },
+        "ShortLeap": {
+          "MinimumInterval": 3,
+          "MaximumInterval": 10,
+          "Chance_per_second": 20,
+          "Minimum_Distance_to_target": 8.0,
+          "LeapDistance": 3.0
+        }
+      },
+      "Conditions": {
+        "C1": {
+          "Dimensions": [10, 0, -1]
+        }
+      }
+    },
+
+    "Riding": {
+      "Mob list": "List for Riding",
+      "Features": {
+        "Riding": {
+          "HorseType": "Living",
+          "chance_basic": 20,
+          "multipliers - chance_basic": [
+            "Scale by Difficulty"
+          ]
+        }
+      },
+      "Conditions": {
+        "By difficulty": {
+          "difficulty": [100, "x"]
+        }
+      }
+    },
+
+    "Long Leap rule": {
+      "Mob list": "List for leap",
+      "Features": {
+        "LongLeap": {
+          "MinDistanceToLeap": 16,
+          "FlightTime": 3.0,
+          "FocusTimer": 4,
+          "SightAngleToFocus": 25,
+          "TorsoAngleToFocus": 80
+        }
+      },
+      "Conditions": {
+        "Set1": {
+          "difficulty": [250, "x"]
+        }
+      }
+    },
+
+    "Spider features": {
+      "Mob list": "Single spider",
+      "Features": {
+        "ThrowWeb": {
+          "chance": 50,
+          "maxDistanceToThrow": 30,
+          "velocity": 1.0,
+          "inaccuracy": 2.0
+        },
+        "WebOnAttack_Attacker": true,
+        "WebOnAttack_Victim": true,
+        "TempWebBehind": {
+          "WebSearchRadius": 4,
+          "LifeSpan": 80
+        }
+      },
+      "Conditions": {
+        "C1": {
+          "Dimensions": [0, 10],
+          "difficulty": [100, "x"]
+        }
+      }
+    },
+
+    "Creeper features": {
+      "Mob list": "Single creeper",
+      "Features": {
+        "ChargedCreeper": {
+          "Chance_basic": 20
+        },
+        "Breach": {
+          "MaxDistanceToTarget": 10
+        },
+        "FireCrater": true
+      },
+      "Conditions": {
+        "C1": {
+          "Dimensions": [0, 10, -1]
+        }
+      }
+    },
+
+    "Enderman Swap": {
+      "Mob list": "Single enderman",
+      "Features": {
+        "EnderSwap": {
+          "minDistance": 3,
+          "maxDistance": 40,
+          "Cooldown": 800,
+          "playSound": true,
+          "debuffEffects": [
+            ["minecraft:nausea", 200],
+            ["minecraft:slowness", 400, 1]
+          ]
+        }
+      },
+      "Conditions": {
+        "C1": {
+          "Dimensions": [0, -1, 1]
+        }
+      }
+    }
+  }
+}

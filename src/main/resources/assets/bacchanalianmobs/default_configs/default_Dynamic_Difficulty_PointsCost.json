@@ -1,0 +1,26 @@
+{
+  "PointsPerHealth": {
+    "MinimumAmount": 10.0,
+    "MaximumAmount": 250.0,
+    "Cost": 3.0,
+    "TargetAmount": 20.0
+  },
+  "PointsPerDPS": {
+    "MinimumAmount": 6.0,
+    "MaximumAmount": 100.0,
+    "Cost": 6.0,
+    "TargetAmount": 12.0
+  },
+  "PointsPerArmorDefense": {
+    "MinimumAmount": 9.0,
+    "MaximumAmount": 90.0,
+    "Cost": 4.0,
+    "TargetAmount": 16.0
+  },
+  "PointsPerArmorToughness": {
+    "MinimumAmount": 6.0,
+    "MaximumAmount": 75.0,
+    "Cost": 1.5,
+    "TargetAmount": 6.0
+  }
+}

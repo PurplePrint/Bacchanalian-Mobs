@@ -1,0 +1,10 @@
+{
+  "SRParasites evolution phases": {
+    "SRP Phases - Basic": [[-2, -1], [0, 1, 2], [3, 4], 5, 6, 7, 8, 9, 10],
+    "SRP - Linear": [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  },
+  "Stages": {
+    "Basic progression chain": ["stone", "uga-buga", "first day", "early game", "mid game", "bla-bla"],
+    "Multiple stages Example": [["Stone", "Sticks", "Primitive"], ["+Magic", "-Dark Magic"], "Metals", "Steam age", ["Weapon", "Electricity"]]
+  }
+}

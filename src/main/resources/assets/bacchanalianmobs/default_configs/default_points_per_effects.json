@@ -1,0 +1,72 @@
+{
+  "Buffs in Overworld": {
+    "Conditions": {
+      "C1": {
+        "Dimensions": [0]
+      }
+    },
+    "Effect cost": {
+      "Group for Combat Strength": {
+        "Conditions": {
+          "Bypass for early game": {
+            "stages": [
+              "-earlygame"
+            ]
+          }
+        },
+        "Effect IDs": [
+          "minecraft:strength",
+          "anothermod:anotherstrength",
+          "potiontweaks:anotherhaste"
+        ],
+        //        "Duration": 24,
+        "Sequence type - Duration": "SRParasites evolution phases",
+        "Sequence name - Duration": "SRP Phases - Basic",
+        "Sequence - Duration": [30, 30, 24, 24, 24, 24, 18, 16, 12],
+        "Default Sequence value - Duration": 24,
+        "Multipliers - Duration": [
+
+        ],
+        "Cost for Duration": 10.5,
+        "Level": 1,
+        "Multipliers - Level": [
+
+        ],
+        //        "Cost for Level": 4.7
+        "Sequence type - Cost for Level": "SRParasites evolution phases",
+        "Sequence name - Cost for Level": "SRP Phases - Basic",
+        "Sequence - Cost for Level": [0.65, 0.65, 1.2, 1.4, 2.0, 3.0, 4.7, 4.7, 4.7],
+        "Default Sequence value - Cost for Level": 24
+      },
+      "Group for Health Boost": {
+        "Effect IDs": [
+          "minecraft:regeneration",
+          "minecraft:resistance"
+        ],
+        "Duration": 20,
+        "Cost for Duration": 0.5,
+        "Level": 2,
+        "Cost for Level": 1.65
+      }
+    }
+  },
+
+  "Harm in Overworld": {
+    "Conditions": {
+      "C1": {
+        "Dimensions": [0]
+      }
+    },
+    "Effect cost": {
+      "Wither": {
+        "Effect IDs": [
+          "minecraft:wither"
+        ],
+        "Duration": 10,
+        "Cost for Duration": -1.75,
+        "Level": 1,
+        "Cost for Level": -3.0
+      }
+    }
+  }
+}

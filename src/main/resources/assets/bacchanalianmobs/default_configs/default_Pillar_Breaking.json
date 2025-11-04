@@ -1,0 +1,15 @@
+{
+	"Rule n1": {
+		"Mob list": "All suitable enemies",
+		"Allow Pillar Breaking": true,
+		"Minimum height difference": 1.5,
+		"Height difference Mode": "RELATIVE",
+		"Height of first block": 1,
+		"First block selection Mode": "NORMAL",
+		"Break levitated constructions": true,
+		"Maximum blocks in pillar construction": 8000,
+		"Chance to construction Going Lower": 50,
+		"Falling blocks at a time": 0.12,
+		"Falling blocks Mode": "RELATIVE"
+	}
+}

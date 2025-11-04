@@ -1,0 +1,18 @@
+{
+	"package": "com.purplerupter.bacchanalianmobs.etc.mixin.early",
+	"required": true,
+	"refmap": "${mixin_refmap}",
+	"target": "@env(DEFAULT)",
+	"minVersion": "0.8.5",
+	"compatibilityLevel": "JAVA_8",
+	"mixins": [
+      "EntityMixin$DataProvider",
+      "EntityLivingBaseMixin$DataProvider",
+      "EntityLivingMixin$DataProvider",
+      "EntityPlayerMixin$DataProvider",
+		"WorldMixin$DataProvider",
+		"EntityLivingMixin$AttackTarget"
+	],
+	"server": [],
+	"client": []
+}

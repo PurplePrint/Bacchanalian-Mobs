@@ -1,0 +1,39 @@
+{
+	"Rules": {
+		"Rule - Animals": {
+			"Mob list": "Animals",
+			"Points": 18,
+			"Multipliers - Points": [
+				"Scale by SRP evolution phases"
+			],
+			"Conditions": {
+				"1": {
+					"Dimensions": "ALL",
+					"Biomes": ["minecraft:void", "minecraft:desert", "minecraft:plains"],
+					"yRange": [20, "x"],
+					"Evolution phases": [0, 1, 2]
+				}
+			}
+		},
+		"Slay the parasite": {
+			"Mob list": "Parasites - All suitable",
+			"Points": -10,
+			"Conditions": {
+				"1": {
+					"Dimensions": [0, 10],
+					"Evolution phases": [0, 1, 2, 3, 4, 5]
+				}
+			}
+		},
+		"Slay the parasite - Late Phases": {
+			"Mob list": "Parasites - All suitable",
+			"Points": -25,
+			"Conditions": {
+				"1": {
+					"Dimensions": [0, 10],
+					"Evolution phases": [6, 7, 8, 9, 10]
+				}
+			}
+		}
+	}
+}

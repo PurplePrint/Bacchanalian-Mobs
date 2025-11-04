@@ -1,0 +1,51 @@
+itemGroup.bacchanaliantab=Bacchanalian Mobs
+
+item.living_shard.name=Living Shard
+item.rough_living_heart.name=Rough Living Heart
+item.living_heart.name=Living Heart
+item.crystal_template_raw.name=Crystal Template (Raw)
+item.crystal_template_charged.name=Crystal Template (Charged)
+
+effect.apogee=Apogee
+effect.sacrifice=Sacrifice
+effect.beacon=Beacon
+
+message.bacchanalianmobs.difficultyChangeMessage_gs1=You get %d points for a new game stage! This is %s stage.
+message.bacchanalianmobs.difficultyChangeMessage_gs2=You lost one game stage, and you get %d points! This is %s stage.
+message.bacchanalianmobs.difficultyChangeMessage_gs_spoiler1=You get %d points for a new game stage!
+message.bacchanalianmobs.difficultyChangeMessage_gs_spoiler2=You lost one game stage, and you get %d points!
+message.bacchanalianmobs.difficultyChangeMessage_srp1=You received %d points for phase %d.
+message.bacchanalianmobs.difficultyChangeMessage_srp2=You received %d points for phase %d. Current phase is less than previous %d phase!
+message.bacchanalianmobs.difficultyChangeMessage_sleep1=You have skipped a night %d times, the difficulty has been increased by %d points. Next time you will get %d points.
+message.bacchanalianmobs.difficultyChangeMessage_sleep2=You have skipped a night %d times, the difficulty has been increased by %d points.
+
+message.bacchanalianmobs.deathLossOfTempHP=Maximum health decreased by %d points.
+
+message.bacchanalianmobs.delayedRaidByArea=The raid was supposed to start now, but you are far from the spawn point, so the raid has been delayed.
+message.bacchanalianmobs.delayedRaidNextNight=The raid will arrive next night!
+message.bacchanalianmobs.forceTpToOverworldBecauseRaid=Timer expired - teleport to the Overworld!
+message.bacchanalianmobs.travelersAnchorSafeTimeExpired=You have been near the Traveler's Anchor for too long, the raid will arrive next night!
+
+ability.alchemist=Alchemist
+ability.blazeshoot=Blaze shoot
+ability.booster=Booster
+ability.chorus=Chorus
+ability.frisky=Frisky
+ability.frozenshoot=Frozen shoot
+ability.highway=Highway
+ability.hunter=Hunter
+ability.hydra=Hydra
+ability.jumper=Jumper
+ability.knockback=Knockback
+ability.lumen=Lumen
+ability.magnet=Magnet
+ability.minions=Minions
+ability.omniscience=Omniscience
+ability.overheat=Overheat
+ability.pingpong=Ping-Pong
+ability.sapper=Sapper
+ability.shield=Shield
+ability.strangler=Strangler
+ability.thorns=Thorns
+ability.trickster=Trickster
+ability.vampire=Vampire

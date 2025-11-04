@@ -1,0 +1,52 @@
+itemGroup.bacchanaliantab=Bacchanalian Mobs
+
+item.living_shard.name=Живой Осколок
+item.rough_living_heart.name=Грубый Живой Осколок
+item.living_heart.name=Живое Сердце
+item.crystal_template_raw.name=Заготовка Кристалла (Сырая)
+item.crystal_template_charged.name=Заготовка Кристалла (Заряженная)
+
+effect.apogee=Апогей
+effect.sacrifice=Жертва
+effect.beacon=Маяк
+
+message.bacchanalianmobs.difficultyChangeMessage_gs1=Вы получили %d очков за новый этап игры! Это этап %s.
+message.bacchanalianmobs.difficultyChangeMessage_gs2=Вы потеряли один этап игры и получили %d очков! Это этап %s.
+message.bacchanalianmobs.difficultyChangeMessage_gs_spoiler1=Вы получили %d очков за новый этап игры!
+message.bacchanalianmobs.difficultyChangeMessage_gs_spoiler2=Вы потеряли один этап игры и получили %d очков!
+message.bacchanalianmobs.difficultyChangeMessage_srp1=Вы получили %d баллов за фазу %d.
+message.bacchanalianmobs.difficultyChangeMessage_srp2=Вы получили %d баллов за фазу %d. Текущая фаза меньше предыдущей фазы %d!
+message.bacchanalianmobs.difficultyChangeMessage_sleep1=Вы пропустили ночь %d раз, сложность увеличена на %d очков. В следующий раз вы получите %d очков.
+message.bacchanalianmobs.difficultyChangeMessage_sleep2=Вы пропустили ночь %d раз, сложность увеличена на %d очков.
+
+message.bacchanalianmobs.deathLossOfTempHP=Максимальный запас здоровья уменьшен на %d очков.
+
+message.bacchanalianmobs.delayedRaidByDimension=Рейд должен был начаться сейчас, но вы находитесь в другом измерении, поэтому рейд будет отложен.
+message.bacchanalianmobs.delayedRaidByArea=Рейд должен был начаться сейчас, но вы находитесь далеко от точки возрождения, поэтому рейд будет отложен.
+message.bacchanalianmobs.delayedRaidNextNight=Рейд прибудет в следующую ночь!
+message.bacchanalianmobs.forceTpToOverworldBecauseRaid=Таймер истёк - телепортация в Верхний мир!
+message.bacchanalianmobs.travelersAnchorSafeTimeExpired=Вы слишком долго находились вблизи Якоря Путешественника, рейд прибудет в следующую ночь!
+
+ability.alchemist=Алхимик
+ability.blazeshoot=Пылающий выстрел
+ability.booster=Бустер
+ability.chorus=Хорус
+ability.frisky=Резвый
+ability.frozenshoot=Морозный выстрел
+ability.highway=Магистраль
+ability.hunter=Охотник
+ability.hydra=Гидра
+ability.jumper=Прыгун
+ability.knockback=Отбрасывание
+ability.lumen=Световой
+ability.magnet=Магнит
+ability.minions=Миньоны
+ability.omniscience=Всевидящий
+ability.overheat=Перегрев
+ability.pingpong=Пинг-понг
+ability.sapper=Сапёр
+ability.shield=Щит
+ability.strangler=Удушитель
+ability.thorns=Шипы
+ability.trickster=Ловкач
+ability.vampire=Вампир

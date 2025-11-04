@@ -1,0 +1,19 @@
+{
+  "Living Shard": {
+    "Rule First": {
+      "Mob list": "All suitable enemies",
+      "Conditions": {
+        "Overworld": {
+          "Dimensions": [0]
+        }
+      },
+      "Chance (1 of ? mobs)": 3,
+      "Stack size - min": 1,
+      "Stack size - max": 3,
+      "Multiplier if killed by a gun": 0.2,
+      "Multiplier if killer has Apogee effect": 1.3,
+      "Multiplier for lord": 2.0,
+      "Multiplier for each lord level": 1.25
+    }
+  }
+}

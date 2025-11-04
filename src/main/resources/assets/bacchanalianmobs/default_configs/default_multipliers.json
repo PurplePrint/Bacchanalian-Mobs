@@ -1,0 +1,68 @@
+{
+  "Difficulty-based N1": {
+    "Scale by Difficulty": {
+      "rule": {
+        "Min": 1.0,
+        "Max": 12.0,
+        "Difficulty Min": 150,
+        "Difficulty Max": 4500,
+        "Target Difficulty": 600
+//        "Target Amount": 1.15
+      }
+    }
+  },
+  "Scale by SRP evolution phases": {
+    "Sequence": {
+      "SRP sequence": {
+        "Conditions": {
+          "Overworld and The Beneath": {
+            "Dimensions": [0, 10]
+          }
+        },
+        "Sequence type - Multiplier": "SRParasites evolution phases",
+        "Sequence name - Multiplier": "SRP Phases - Basic",
+        "Sequence - Multiplier": [0.3, 0.75, 1, 1, 1.25, 1.5, 2.0, 2.5, 3.0],
+        "Default Sequence value - Multiplier": 1
+      }
+    }
+  },
+  "By Raid Number": {
+    "Scale by Raid Number": {
+      "rule #1": {
+        "Raid Number Min": 5,
+        "Raid Number Max": "x",
+        "Target Raid Number": 20
+      }
+    }
+  },
+  "Something #1": {
+    "Scale by Difficulty": {
+      "a rule": {
+        "Min": 1.0,
+        "Max": 10.0,
+        "Difficulty Min": 100.0,
+        "Difficulty Max": 1000.0,
+        "Target Difficulty": 600.0
+      }
+    },
+    "Scale by Time": {
+      "a rule": {
+        "Min": 1.0,
+        "Max": 10.0,
+        "Time Min": 10800,
+        "Time Max": 108000,
+        "Target Time": 36000
+      }
+    }
+  },
+  "Something #2": {
+    "Scale by Difficulty": {
+      "a rule": {
+        "Difficulty Min": 400.0,
+        "Difficulty Max": 800.0,
+        "Target Difficulty": 400,
+        "Min": 1.0
+      }
+    }
+  }
+}

@@ -1,0 +1,272 @@
+{
+  "Natural spawn": {
+    "Enhance rule n1": {
+      "Mob list": "All suitable enemies",
+      "Conditions": {
+        "Set n1": {
+          "Dimensions": [0, 10]
+        },
+        "Set n2": {
+          "difficulty": [150, "x"]
+        }
+      },
+      "Hide Lord data": false,
+      "Show particles when Lord data hidden": true,
+      "Spawn type": "CHOSEN",
+      "Spawn Rule": "Basic rule for Chosen",
+      "Level mode": "RANDOM_SCALED",
+      "Level Rule": "Rule 1"
+    }
+  },
+
+  "Spawn type": {
+    "COMPRESSION": {
+      "Rule n1": {
+        "Canceled mobs before lord": 3,
+        "Multipliers - Canceled mobs before lord": [
+          "Difficulty-based N1"
+        ],
+        "Prefered distance to player": 30,
+        "Give up limit for Prefered distance": 5
+      }
+    },
+    "CHOSEN": {
+      "Basic rule for Chosen": {
+        "Chance": 20,
+        "Multipliers - Chance": [
+          "Difficulty-based N1"
+        ],
+        "Preferred distance to player": 30,
+        "Give up limit for Preferred distance": 3
+      }
+    }
+  },
+
+  "Level selection": {
+    "TRUE_RANDOM": {
+
+    },
+    "RANDOM_SCALED": {
+      "Rule 1": {
+        "Multipliers - All levels": [
+          "Scale by SRP evolution phases"
+        ],
+        "Level 6": 6.0,
+        "Multipliers - Level 6": [
+
+        ],
+        "Level 5": 10.0,
+        "Multipliers - Level 5": [
+
+        ],
+        "Level 4": 17.0,
+        "Level 3": 30.0,
+        "Level 2": 50.0
+      }
+    },
+    "LINEAR": {
+      "Linear Rule n1": {
+        "Basic value": 1.6,
+        "Multipliers - Basic value": [
+          "Difficulty-based N1"
+        ],
+        "Remainder is chance to +1": true
+      }
+    }
+  },
+
+  "Dynamic Compression": {
+    "Rule n1": {
+      "Mob list": "List of hostiles",
+      "Conditions": {
+        "First": {
+
+        }
+      },
+      "Nearby chunks radius": 2,
+      "Maximum entities in nearby chunks": 60,
+      "Merging time": 20,
+      "Number of mobs to merge": 8,
+      "Level multiplier for merged lord": "Multiplier config n1",
+      "Extra multiplier": 0.5,
+      "Account HP of merged mobs": true,
+      "HP Penalty": 0.75,
+      "Lords merging": {
+        "Maximum level to merge": 3,
+        "Maximum entities in nearby chunks": 18,
+        "Merging time": 30,
+        "Number of mobs to merge": 6,
+        "Level": "SUM_PENALTY",
+        "Account HP of merged mobs": true,
+        "HP Penalty": 0.75
+      }
+    }
+  },
+
+  "Levels": {
+
+  },
+
+  "Buffs": {
+    "Health multiplier per level": [1.3, 1.3, 1.25, 1.2, 1.2, 1.2, 1.1, 1.1, 1.07, 1.04],
+    "Regenerate percent of HP per second": 0.67,
+    "Seconds between last damage received and start of regeneration": 10,
+    "Regeneration multiplier per level": [1.27, 1.25, 1.22, 1.2, 1.17, 1.12, 1.08, 1.06, 1.04, 1.04],
+    "Environment damage multiplier per level": [0.9, 0.9, 0.9, 0.85, 0.85, 0.85, 0.9, 0.9, 0.8, 0.75],
+    "Attack damage multiplier per level": [1.1, 1.1, 1.1, 1.03, 1.03, 1.03, 1.03, 1.07, 1.1, 1.15],
+    "Speed multiplier per level": [1.166, 1.144, 1.085, 1.085, 1.07, 1.07, 1.05, 1.05, 1.03, 1.03],
+    "Sight multiplier per level": [1.3, 1.25, 1.2, 1.2, 1.1, 1.05, 1.05, 1.1, 1.125, 1.135]
+  },
+
+  "Abilities": {
+    "alchemist": {
+      "Potions list": [
+        [ "minecraft:slowness", 2, [30, 30, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200] ]
+      ],
+      "Shoot Range minimum": 1,
+      "Shoot Range maximum": 16,
+      "Shoot Timeout": 100
+    },
+    "thorns": {
+      "Mode": "HP_PERCENT",
+      "Amount for guns": 10.0,
+      "Amount for melee and other": 20.0
+    },
+    "magnet": {
+      "Normal strength": 0.03,
+      "Enhanced strength": 0.06
+    },
+    "strangler": {
+      "Air loss rate": 10
+    },
+    "chorus": {
+      "Chance to teleport": 33,
+      "Max teleport distance": 20,
+      "Play chorus sound": true
+    },
+    "hunter": {
+      "Range": 96
+    },
+    "jumper": {
+      "Jump height": 14,
+      "Max far distance": 60,
+      "Minimum interval between jumps": 60,
+      "Maximum interval between jumps": 200,
+      "Chance to jump per second": 20,
+      "Damage radius": 6,
+      "Damage amount": 7.0,
+      "Jump boost for victim": 7
+    },
+    "knockback": {
+      "Strength for melee": 1.5,
+      "Strength for guns": 1.5
+    },
+    "sapper": {
+      "Minimum distance between 2 TNTs": 8,
+      "Chance to spawn TNT per second": 10,
+      "Activation radius": 3,
+      "Prevent griefing": true,
+      "No damage for other monsters": true
+    },
+    "trickster": {
+      "Chance to dodge": 85
+    },
+    "blazeshoot": {
+      "Interval between shoots": 160,
+      "Damage per hit": 4.0
+    },
+    "frozenshoot": {
+      "Interval between shoots": 160
+    },
+    "booster": {
+      "Boost up (Melee)": 8,
+      "Boost up (Guns)": 8
+    },
+    "omniscience": {
+      "noconfig": true
+    },
+    "minions": {
+      "Maximum distance to target": 20,
+      "Count min": 3,
+      "Count max": 9,
+      "Cooldown seconds": 12,
+      "Maximum distance to stay alive": 60,
+      "Mob types": {
+        "Universal": {
+          "Mob list": "All suitable enemies",
+          "Minion default": "SAME_MOB",
+          "Minion air": "minecraft:bat"
+        }
+      }
+    },
+    "lumen": {
+      "Brightness threshold": 9,
+      "Darkness threshold": 5,
+      "Damage taken multiplier (bright)": 0.2,
+      "Damage taken multiplier (dark)": 2.0,
+      "Speed multiplier (bright)": 1.5,
+      "Speed multiplier (dark)": 0.75,
+      "Damage deal multiplier (bright)": 1.0,
+      "Damage deal multiplier (dark)": 0.5
+    },
+    "pingpong": {
+      "Attack sequence length": 2
+    },
+    "hydra": {
+      "Percent HP left until next spawn": 10
+    },
+    "vampire": {
+      "Health restore mode": "STATIC_PERCENT",
+      "Health restore amount": 10.0
+    },
+    "overheat": {
+      "Burn after attack - attacker": true,
+      "Burn after attack - victim": true,
+      "Burn time after attack": 8,
+      "HP regeneration in lava": true,
+      "Percentage of HP restored per one regeneration in lava": 10.0,
+      "Interval between regeneration in lava": 20,
+      "Lava spread": true,
+      "Radius for lava spread": 8,
+      "Lava spread interval": 14,
+      "Lava spread interval offset": 10,
+      "Convert projectiles to magma cube": true,
+      "Max count of converted magma cubes": 15,
+      "Melt nearby blocks (snow and ice)": true,
+      "Ignite nearby flammable blocks": true,
+      "Ignite block under the feet": true
+    },
+    "shield": {
+      "Shield time": 12,
+      "Pause time": 16
+    },
+    "highway": {
+      "Deflection angle XZ": 12.5,
+      "Deflection angle Y": 12.5,
+      "Increase per operation": 1.155,
+      "Decrease per operation": 0.88,
+      "Max speed multiplier": 3.0,
+      "Nerfed normal speed multiplier": 0.8
+    },
+    "frisky": {
+      "LongLeap": {
+        "MinDistanceToLeap": 16,
+        "FlightTime": 3.0,
+        "FocusTimer": 5,
+        "SightAngleToFocus": 2,
+        "TorsoAngleToFocus": 2
+      }
+    }
+  },
+
+  "Banned cases": {
+
+  },
+
+  "Mob-specific penalty": {
+    "Too OP n1": {
+      "Mob list": "List of OP parasites",
+      "Buff points penalty per lord level": 3
+    }
+  }
+}

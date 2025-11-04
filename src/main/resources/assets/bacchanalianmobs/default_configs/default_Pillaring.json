@@ -1,0 +1,13 @@
+{
+  "Rule1": {
+    "Mob list": "ALL_REASONABLE",
+    "Allow Pillaring": true,
+    "Pillaring block": "minecraft:cobblestone",
+    "Conditions": {
+      "Group1": {
+        "Dimensions": [0, 10],
+        "Biomes": "ALL"
+      }
+    }
+  }
+}

@@ -1,0 +1,299 @@
+{
+  "Profile n1 - Zombies": {
+    "Message translation key": "message.raid.raidZombie",
+    "Duration": 300,
+    "Multipliers - Duration": [
+
+    ],
+    "Raid-Specific Conditions": {
+      "Raid number Max": 4
+    },
+    "Conditions": {
+      "Set-n1": {
+        "Dimensions": [0, 10]
+      }
+    },
+    "Mob spawn": {
+      "Spawn zombie-warrior": {
+        "Mob list": "List for Raid: Zombies",
+        "Conditions": {
+          "Rule n1": {
+
+          },
+          "Rule n2": {
+
+          }
+        },
+        "Spawn type": "GROUND",
+        "Passable blocks are banned": false,
+        "Strict space check": false,
+        "Extra Space": 0,
+        "Minimum distance": 35,
+        "Multipliers - Minimum distance": [
+
+        ],
+        "Maximum distance": 100,
+        "Multipliers - Maximum distance": [
+
+        ],
+        "Spawn Interval": 100,
+        "Multipliers - Spawn Interval": [
+
+        ],
+        "Spawn": {
+          "Count": 90,
+          "Multipliers - Count": [
+            "By Raid Number",
+            "Something #1"
+          ],
+          "Infinite": true,
+          "Area size": "RENDER DISTANCE",
+          "Non-raid mobs Count Too": false,
+          "Slowdown spawn Limit percent": 105,
+          "Multipliers - Slowdown spawn Limit percent": [
+
+          ],
+          "Stop spawn Limit percent": 175,
+          "Multipliers - Stop spawn Limit percent": [
+
+          ],
+          "Speedup spawn Limit percent": 25,
+          "Multipliers - Speedup spawn Limit percent": [
+
+          ]
+        },
+        "Modifiers": {
+          "Health boost": {
+            "Override mode": "MIX",
+            "Health multiplier": 1.0,
+            "Multipliers - Health multiplier": [
+              "Something #2"
+            ]
+          },
+          "Effects": {
+            "Override mode": "MIX_PREFER_RAID",
+            "Effect list": {
+              "Slowness": {
+                "EffectID": "minecraft:slowness",
+                "Level": 1,
+                "Duration": 60
+              },
+              "Regeneration": {
+                "EffectID": "minecraft:regeneration",
+                "Level": 1,
+                "Duration": 40,
+                "Particles": true
+              }
+            }
+          },
+          "Equipment": {
+            "Override mode": "MIX_PREFER_RAID",
+            "Appointments": {
+              "MAIN_HAND": "Meele_n1",
+              "OFF_HAND": "Meele_additional",
+              "HEAD": "NONE",
+              "CHEST": "Vanilla-like armor",
+              "LEGS": "NONE",
+              "FEET": "NONE"
+            }
+          },
+          "Lord": {
+            "Override mode": "NATURAL_ONLY",
+            "Spawn type": "CHOSEN",
+            "Spawn Rule": "Basic rule for Chosen",
+            "Level mode": "LINEAR",
+            "Level Rule": "Linear Rule n1",
+            "Dynamic Conpression": true,
+            "Dynamic Compression rule": "Rule n1",
+
+            "Forced abilities": [
+              "omniscience"
+            ],
+            "Forced abilities exceeds limit for lord level": true,
+            "Forced abilities are hidden from lord's HUD": true,
+            "Banned abilities": [
+              "amphibian", "magnet", "jumper"
+            ]
+          },
+          "Transport": {
+            "Override mode": "MIX_PREFER_RAID",
+            "AllowFlight": true,
+            "ForceToFlight": false,
+            "FlightSpeed": 12.0,
+            "AllowBoat": true,
+            "BoatSpeed": 15.0
+          },
+          "Features": {
+            "Override mode": "MIX_PREFER_RAID",
+            "LongLeap": {
+              "MinDistanceToLeap": 12,
+              "FlightTime": 3.0,
+              "FocusTimer": 4,
+              "SightAngleToFocus": 25,
+              "TorsoAngleToFocus": 80
+            }
+          }
+        }
+      }
+    }
+  },
+
+  "Profile n1 - Undead": {
+    "Message translation key": "message.raid.raidUndead",
+    "Duration": 500,
+    "Raid-Specific Conditions": {
+      "Raid number Min": 1,
+      "Raid number Max": "x"
+    },
+    "Conditions": {
+      "Set-n1": {
+        "Dimensions": [0, 10]
+      }
+    },
+    "Mob spawn": {
+      "Spawn Common Undead": {
+        "Mob list": "Fish's Undead Rising - Common Undead",
+        "Conditions": {
+          "Rule n1": {
+
+          },
+          "Rule n2": {
+
+          }
+        },
+        "Spawn type": "GROUND",
+        "Passible blocks are banned": false,
+        "Strict space check": false,
+        "Extra Space": 0,
+        "Minimum distance": 30,
+        "Maximum distance": 80,
+        "Spawn Interval": 50,
+        "Spawn": {
+          "Count default": 30,
+          "Scale by Difficulty": {
+            "Min": 200.0,
+            "Max": 1000.0,
+            "Target": 600.0
+          },
+          "Scale by Raid Number": {
+            "Min": 5,
+            "Max": "x",
+            "Target": 20
+          },
+          "Infinite": true,
+          "Area size": "RENDER DISTANCE",
+          "Cached spawns": 3,
+          "Non-raid mobs Count Too": true,
+          "Slowdown spawn Limit percent": 105,
+          "Stop spawn Limit percent": 150,
+          "Speedup spawn Limit percent": 35
+        },
+        "Modifiers": {
+          "Effects": {
+            "Override mode": "MIX_PREFER_RAID",
+            "Effect list": {
+              "Regeneration": {
+                "EffectID": "minecraft:regeneration",
+                "Level": 1,
+                "Duration": 90,
+                "Particles": true
+              }
+            }
+          },
+          "Lord": {
+            "Override mode": "RAID_ONLY",
+            "Spawn type": "CHOSEN",
+            "Level mode": "TRUE_RANDOM",
+            "Dynamic Conpression": false,
+
+            "Forced abilities": [
+              "omniscience"
+            ],
+            "Forced abilities exceeds limit for lord level": true,
+            "Forced abilities are hidden from lord's HUD": true,
+            "Banned abilities": [
+
+            ]
+          },
+          "Features": {
+            "Override mode": "MIX_PREFER_RAID",
+            "LongLeap": {
+              "MinDistanceToLeap": 12,
+              "FlightTime": 3.0,
+              "FocusTimer": 4,
+              "SightAngleToFocus": 25,
+              "TorsoAngleToFocus": 80
+            }
+          }
+        }
+      }
+    }
+  },
+
+  "Profile n1 - strong Undead": {
+    "Message translation key": "message.raid.raidUndeadStrong",
+    "Duration": 500,
+    "Raid-Specific Conditions": {
+      "Raid number Min": 2,
+      "Raid number Max": "x"
+    },
+    "Conditions": {
+      "Set-n1": {
+        "Dimensions": [0, 10]
+      }
+    },
+    "Mob spawn": {
+      "Spawn Strong Undead": {
+        "Mob list": "Fish's Undead Rising - Strong Undead",
+        "Conditions": {
+          "Rule n1": {
+
+          },
+          "Rule n2": {
+
+          }
+        },
+        "Spawn type": "GROUND",
+        "Passible blocks are banned": false,
+        "Strict space check": true,
+        "Extra Space": 1,
+        "Minimum distance": 40,
+        "Maximum distance": 100,
+        "Spawn Interval": 100,
+        "Spawn": {
+          "Count default": 20,
+          "Scale by Difficulty": {
+            "Min": 200.0,
+            "Max": 1000.0,
+            "Target": 600.0
+          },
+          "Scale by Raid Number": {
+            "Min": 5,
+            "Max": "x",
+            "Target": 20
+          },
+          "Infinite": true,
+          "Area size": "RENDER DISTANCE",
+          "Cached spawns": 3,
+          "Non-raid mobs Count Too": true,
+          "Slowdown spawn Limit percent": 105,
+          "Stop spawn Limit percent": 150,
+          "Speedup spawn Limit percent": 35
+        },
+        "Modifiers": {
+          "Effects": {
+            "Override mode": "MIX_PREFER_RAID",
+            "Effect list": {
+              "Regeneration": {
+                "EffectID": "minecraft:regeneration",
+                "Level": 1,
+                "Duration": 90,
+                "Particles": true
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
