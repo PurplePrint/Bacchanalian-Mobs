@@ -55,7 +55,8 @@ public class BreakBlocksSpawnHandler {
                     jsonBooleanGetOrDefault(ruleObject, "Allow turret blocks destroying"),
                     jsonBooleanGetOrDefault(ruleObject, "Required tool for turret destroying"),
                     jsonFloatGetOrDefault(ruleObject, "Turret blocks break speed"),
-                    jsonBooleanGetOrDefault(ruleObject, "Use turret block hardness")
+                    jsonBooleanGetOrDefault(ruleObject, "Use turret block hardness"),
+                    jsonBooleanGetOrDefault(ruleObject, "Break tile entities")
             );
 
         } else {

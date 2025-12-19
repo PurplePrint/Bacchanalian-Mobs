@@ -1,5 +1,6 @@
 package com.purplerupter.bacchanalianmobs.etc.mixin.early;
 
+import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityLivingBaseDataProvider;
 import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityLivingDataProvider;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.ai.EntityAIBase;
@@ -58,5 +59,10 @@ public class EntityLivingMixin$DataProvider extends EntityLivingBaseMixin$DataPr
     @Override
     public EntityLiving getActualEntity() {
         return getEntityObj();
+    }
+
+    @Override
+    public EntityLivingBaseDataProvider getAttackTarget() {
+        return EntityLivingBaseDataProvider.getProvider(getEntityObj().getAttackTarget());
     }
 }

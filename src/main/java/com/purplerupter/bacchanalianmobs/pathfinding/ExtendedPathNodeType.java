@@ -247,14 +247,15 @@ public enum ExtendedPathNodeType {
         }
     }
 
-    public static class Constants {
+    public static final class Constants {
         public static final float NORMAL_PRIORITY = 0.0F;
         public static final float DANGER_PRIORITY = 8.0F;
         public static final float SUPER_DANGER_PRIORITY = 16.0F;
-        private static final float IMPASSABLE_PRIORITY = Float.MIN_VALUE;
+//        private static final float IMPASSABLE_PRIORITY = Float.MIN_VALUE;
+        private static final float IMPASSABLE_PRIORITY = -1.0F;
     }
 
-    private static class Calculator {
+    private static final class Calculator {
         public static float getBelowNormal(final float amount) {
             return (Constants.NORMAL_PRIORITY - amount);
         }
@@ -291,7 +292,13 @@ public enum ExtendedPathNodeType {
             final Block block,
             final IBlockState state, final IBlockAccess world, final BlockPos pos, final @Nullable EntityLiving entity
     ) {
-        final PathNodeType vanilla = block.getAiPathNodeType(state, world, pos, entity);
-        return getFromVanilla(vanilla);
+        try {
+            final PathNodeType vanilla = block.getAiPathNodeType(state, world, pos, entity);
+            return getFromVanilla(vanilla);
+
+        } catch (Exception e) {
+            // TODO add debug
+            return null;
+        }
     }
 }

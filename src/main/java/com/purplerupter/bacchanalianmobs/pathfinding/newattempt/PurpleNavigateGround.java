@@ -13,18 +13,23 @@ import com.purplerupter.bacchanalianmobs.aaalib.exec.AsyncCallOnly;
 import com.purplerupter.bacchanalianmobs.aaalib.exec.IAsyncExecutor;
 import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityDataProvider;
 import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityLivingDataProvider;
+import com.purplerupter.bacchanalianmobs.aaalib.provider.world.WorldDataProvider;
 import com.purplerupter.bacchanalianmobs.aaalib.util.BlockPos2Long;
 import com.purplerupter.bacchanalianmobs.aaalib.util.async.PathResultCallback;
 import com.purplerupter.bacchanalianmobs.aaalib.util.math.DistanceSq;
 import com.purplerupter.bacchanalianmobs.aaalib.util.math.Square;
+import com.purplerupter.bacchanalianmobs.aiutils.EntityBlockOccupancy;
+import com.purplerupter.bacchanalianmobs.breakblocks.ai.EntityAIDigging;
 import com.purplerupter.bacchanalianmobs.breakblocks_new.main.IsDiggingRightNow;
 import com.purplerupter.bacchanalianmobs.etc.datastorage.CustomMobBreaking;
 import com.purplerupter.bacchanalianmobs.pathfinding.*;
 import com.purplerupter.bacchanalianmobs.pathfinding.etc.CachedPathEntity;
 import com.purplerupter.bacchanalianmobs.pathfinding.etc.CachedPathRelativeXYZ;
 import com.purplerupter.bacchanalianmobs.pathfinding.old2.CustomPathFinder;
-import com.purplerupter.bacchanalianmobs.pathfinding.old2.CustomWalkNodeProcessor;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -34,10 +39,7 @@ import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
-import net.minecraft.pathfinding.Path;
-import net.minecraft.pathfinding.PathFinder;
-import net.minecraft.pathfinding.PathNavigateGround;
-import net.minecraft.pathfinding.PathPoint;
+import net.minecraft.pathfinding.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
@@ -50,6 +52,8 @@ import net.minecraft.world.World;
 import javax.annotation.Nullable;
 import java.util.*;
 import java.util.function.Supplier;
+
+import static com.purplerupter.bacchanalianmobs.BacchanalianMobs.debug;
 
 public class PurpleNavigateGround extends PathNavigateGround implements ICustomNavigator {
 
@@ -112,7 +116,8 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
     protected final Set<CustomPathFinder> ALL_PATH_FINDERS = Collections.synchronizedSet(new HashSet<>());
     private short pathFinderIndex = 0;
     public short getPathFinderIndex() {
-        return this.pathFinderIndex++;
+        this.pathFinderIndex++;
+        return this.pathFinderIndex;
     }
 
     protected final ThreadLocal<NewWalkNodeProcessor> THREAD_LOCAL_NODE_PROCESSOR;
@@ -121,7 +126,8 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
     protected final Set<NewWalkNodeProcessor> ALL_NODE_PROCESSORS = Collections.synchronizedSet(new HashSet<>());
     private short nodeProcessorIndex = 0;
     public short getNodeProcessorIndex() {
-        return this.nodeProcessorIndex++;
+        this.nodeProcessorIndex++;
+        return this.nodeProcessorIndex;
     }
 
 
@@ -173,6 +179,11 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
      */
     @Override
     public PathFinder getPathFinder() {
+//        // TODO test
+//        if (true) {
+//            return new PathFinder(new WalkNodeProcessor());
+//        }
+
         if (this.SUPPLIER_PATH_FINDER != null) {
             return this.SUPPLIER_PATH_FINDER.get();
         } else {
@@ -180,25 +191,24 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         }
     }
 
-//    private static CustomWalkNodeProcessor createCustomNodeProcessor(
     private static NewWalkNodeProcessor createCustomNodeProcessor(
             final PurpleNavigateGround navigateGround,
             final @Nullable CustomMobBreaking breaking,
             final EntityLivingDataProvider entityData, final WorldImitation worldImitation
     ) {
-//        final CustomWalkNodeProcessor processor = new CustomWalkNodeProcessor(
         final NewWalkNodeProcessor processor = new NewWalkNodeProcessor(
                 navigateGround,
                 breaking, entityData, worldImitation
         );
 
         if (breaking != null) {
-//            processor.changeDiggingState(breaking.breakSoftBlocks || breaking.breakStoneBlocks);
             processor.changeDiggingPermission(breaking.breakSoftBlocks || breaking.breakStoneBlocks);
         }
 
         processor.setCanEnterDoors(true);
         processor.setCanOpenDoors(true);
+
+        processor.changeAsyncState(navigateGround.isAsync());
 
         return processor;
     }
@@ -503,7 +513,8 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         return null;
     }
 
-    public static final int NEARBY_CACHE_CLOSE_ENOUGH_THRESHOLD = 4;
+//    public static final int NEARBY_CACHE_CLOSE_ENOUGH_THRESHOLD = 4;
+    public static final int NEARBY_CACHE_CLOSE_ENOUGH_THRESHOLD = 3; // TODO from config
     private static boolean isNearbyCacheCloseEnough(
             final int cacheX, final int cacheY, final int cacheZ,
             final int requiredX, final int requiredY, final int requiredZ
@@ -637,6 +648,8 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
      */
     @AsyncCallIsPossible
     public void writePathToField(final @Nullable ExtendedPath path) {
+//        shortenPath(path, 199);
+
         synchronized (this.currentPathMonitor) {
 
             // TODO remove debug
@@ -656,7 +669,21 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 
             this.currentPath = path;
             super.currentPath = path;
+
+            // TODO remove debug
+            PathPoint finishPoint = path != null ? path.getFinalPathPoint_Extended() : null;
+            System.out.println("Write path to field: " + path
+                    + (finishPoint != null && this.entity.getAttackTarget() != null
+                    ? " || Distance from finish point to the entity's attack target: "
+                    + this.entity.getAttackTarget().getDistance(finishPoint.x, finishPoint.y, finishPoint.z)
+                    : "")
+            );
+            for (StackTraceElement element : Thread.currentThread().getStackTrace()) {
+                System.out.println(element);
+            }
         }
+
+        shortenPath(path); // Совет ChatGPT - перенести сокращение пути после записи в поле
     }
 
     @AsyncCallIsPossible
@@ -664,13 +691,18 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 //        writeBlockPosToField(targetPos, false);
         writeBlockPosToField(
                 targetPos,
-                targetPos instanceof BlockPos.PooledMutableBlockPos
-                        || targetPos instanceof AsyncBlockPosPool.AnotherPooledMutableBlockPos
+                targetPos instanceof AsyncBlockPosPool.AnotherPooledMutableBlockPos
+                        || targetPos instanceof BlockPos.PooledMutableBlockPos
         );
     }
 
     @AsyncCallIsPossible
     public void writeBlockPosToField(final BlockPos targetPos, final boolean pooled) {
+        // TODO remove debug
+        System.out.println("New target pos: " + targetPos + " || Previous target pos: " + this.getTargetPos());
+        for (StackTraceElement element : Thread.currentThread().getStackTrace()) {
+            System.out.println(element);
+        }
         synchronized (this.targetPosMonitor) {
             // TODO это оптимизация или бесполезное действие?
             // Имеет смысл, если в метод подаётся pooled BlockPos, координаты которого идентичны уже сохранённым координатам
@@ -695,6 +727,70 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 //        }
 //    }
 
+    @Override
+    public ICustomPathFinder getCustomPathFinder() {
+        return null;
+    }
+
+    @Override
+    public ICustomNodeProcessor getCustomNodeProcessor() {
+        return null;
+    }
+
+    @Override
+    public ExtendedPath findPathToEntity(Entity entityIn, boolean updateTargetPosField, boolean requestNewPath) {
+        return null;
+    }
+
+    @Nullable
+    @Override
+    public ExtendedPath findPathToPos(BlockPos pos) {
+        return null;
+    }
+
+    @Override
+    public boolean tryMoveToEntity(Entity entityIn, double speed) {
+        return false;
+    }
+
+    @Override
+    public boolean tryMoveToPos(BlockPos pos, double speed) {
+        return false;
+    }
+
+    @Override
+    public boolean tryMoveToPos(int x, int y, int z, double speed) {
+        return false;
+    }
+
+    @Override
+    public boolean setPathTo(@Nullable Path pathIn, double speed) {
+        return false;
+    }
+
+    @Nullable
+    @Override
+    public ExtendedPath findPathToEntity$GetNew(Entity entityIn, BlockPos entityPos, boolean updateTargetPosField) {
+        return null;
+    }
+
+    @Nullable
+    @Override
+    public ExtendedPath findPathToPos$GetNew(BlockPos pos) {
+        return null;
+    }
+
+    @Nullable
+    @Override
+    public ExtendedPath callPathFinder(BlockPos pos, float maxDistance) {
+        return null;
+    }
+
+    @Override
+    public void updateTargetPos(BlockPos newTargetPos) {
+
+    }
+
     /**
     Get async state of this navigator
      */
@@ -703,15 +799,11 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
     }
 
     // As the default
-    protected IAsyncExecutor executor() {
+    public IAsyncExecutor executor() {
         return BacchanalianMobs.getExecutor();
     }
 
-    protected IBlockAccess getBlockAccess() {
-        if (true) {
-            return this.worldImitation;
-        }
-
+    public IBlockAccess getBlockAccess() {
         if (isAsync()) {
             return this.worldImitation;
         } else {
@@ -744,23 +836,37 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
     @Override
     @AsyncCallIsPossible
     // TODO Безопасно ли вызывать этот метод асинхронно, даже под синхронизацией?
-    public float getPathSearchRange() {
+    public float getPathSearchRange_Actual() {
         synchronized (this.pathSearchRangeMonitor) {
             return super.getPathSearchRange();
         }
     }
 
-    public static final int UPDATE_TARGET_POS_INTERVAL = 4;
+    @Override
+    public boolean canNavigate_Actual() {
+        return false;
+    }
+
+    //    public static final int UPDATE_TARGET_POS_INTERVAL = 4;
+    public static final int UPDATE_TARGET_POS_INTERVAL = 1; // TODO test
 
     /**
      * Несмотря на своё название и нахождение в цикле тика, этот метод никогда не вызывается при обычных условиях.
+     *
+     * Нет, это неверно. Этот код всё ещё вызывается. Трейс:
+     * net.minecraft.pathfinding.PathWorldListener.func_184376_a(SourceFile:53)
+     * net.minecraft.world.World.func_184138_a(World.java:432)
+     * net.minecraft.world.World.markAndNotifyBlock(World.java:376)
+     * net.minecraft.world.World.func_180501_a(World.java:361)
+     * net.minecraft.world.World.func_175655_b(World.java:419)
+     * Это всё после вызова this.entity.world.destroyBlock() в ИИ задаче копания
      */
     @Override
     public void updatePath() {
         if (this.world.getTotalWorldTime() - this.lastTimeUpdated > 20L) {
             final BlockPos targetPos = this.getTargetPos();
             if (targetPos != null) {
-                updatePathIfRequired(targetPos);
+                updatePathOnWorldChange(targetPos);
                 this.lastTimeUpdated = this.world.getTotalWorldTime();
                 this.tryUpdatePath = false;
             }
@@ -780,11 +886,11 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
      * Сделал перегрузку, чтобы вставить флаг, разрешающий проверку 'canNavigate()' (это предотвратит повторные вызовы).
      */
     @Override
-    public Path getPathToPos(final BlockPos pos) {
+    public ExtendedPath getPathToPos(final BlockPos pos) {
         return getPathToPos(pos, true);
     }
 
-    private Path getPathToPos(BlockPos pos, final boolean canNavigateCheck) {
+    public ExtendedPath getPathToPos(BlockPos pos, final boolean canNavigateCheck) {
         final IBlockAccess blockAccess = this.getBlockAccess();
         if (blockAccess.getBlockState(pos).getMaterial() == Material.AIR) {
             BlockPos blockpos;
@@ -803,7 +909,7 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
             }
 
             // TODO заменить ссылку на поле и его класс использованием единого интерфейса для World
-            while (blockpos.getY() < this.worldImitation.getHeight() && blockAccess.getBlockState(blockpos).getMaterial() == Material.AIR) {
+            while (blockpos.getY() < this.worldImitation.getHeight_Actual() && blockAccess.getBlockState(blockpos).getMaterial() == Material.AIR) {
                 blockpos = blockpos.up();
             }
 
@@ -819,7 +925,7 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 
             for (
                     blockpos1 = pos.up();
-                    blockpos1.getY() < this.worldImitation.getHeight()
+                    blockpos1.getY() < this.worldImitation.getHeight_Actual()
                             && blockAccess.getBlockState(blockpos1).getMaterial().isSolid();
                     blockpos1 = blockpos1.up()
             )
@@ -832,7 +938,7 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 
     @Nullable
     @AsyncCallIsPossible
-    public Path getPathToPos_Super(final BlockPos pos, final boolean canNavigateCheck) {
+    public ExtendedPath getPathToPos_Super(final BlockPos pos, final boolean canNavigateCheck) {
 //        return getPathToPos_Super(pos, canNavigateCheck, true);
         return getPathToPos_CalculateNew(pos);
     }
@@ -910,7 +1016,7 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         if (updateTargetPosField) {
             writeBlockPosToField(pos);
         }
-        final float maxDistance = this.getPathSearchRange();
+        final float maxDistance = this.getPathSearchRange_Actual();
         this.world.profiler.startSection("pathfind");
 //        BlockPos blockpos = new BlockPos(this.entity);
 //        int i = (int)(maxDistance + 8.0F);
@@ -918,9 +1024,13 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         /**
          * Нет смысла ограничивать доступный участок мира через ChunkCache, если есть независимый снимок мира WorldImitation
          */
-        final IBlockAccess blockAccess = this.worldImitation;
+//        final IBlockAccess blockAccess = this.worldImitation;
 
-        final ExtendedPath path = this.getActualPathFinder().findPath_Actual(blockAccess, this.entityData, pos, maxDistance);
+        final ExtendedPath path = this.getActualPathFinder().findPath_Actual(this.getBlockAccess(), this.entityData, pos, maxDistance, this.getCurrentPath());
+//        // TODO test
+//        final ExtendedPath path = ExtendedPath.from(
+//                this.pathFinder.findPath(this.getBlockAccess(), this.entityData.getActualEntity(), pos, maxDistance)
+//        );
 
         /*
         Чтобы моб не ходил "лесенкой". Потому что срезание пути каждый тик я выключил.
@@ -980,6 +1090,7 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 //            if (this.currentPath != null && !this.currentPath.isFinished() && entityPos.equals(this.targetPos)) {
             if (getPathTo$currentPathCondition(entityPos, currentPath)) {
                 AsyncBlockPosPool.release(entityPos);
+                shortenPath(currentPath); //
                 return currentPath;
 
             } else {
@@ -1025,7 +1136,7 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         }
 
         // излишний код, который уже был выполнен ранее
-//        shortenPath(path);
+        shortenPath(path);
 
         AsyncBlockPosPool.release(blockpos);
         return path;
@@ -1047,16 +1158,19 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         if (updateTargetPosField) {
             writeBlockPosToField(blockpos);
         }
-        float maxDistance = this.getPathSearchRange();
+        float maxDistance = this.getPathSearchRange_Actual();
 
         this.world.profiler.startSection("pathfind");
 
 //        BlockPos blockpos1 = (new BlockPos(this.entity)).up();
 //        int i = (int) (maxDistance + 16.0F);
 //        ChunkCache chunkcache = new ChunkCache(this.world, blockpos1.add(-i, -i, -i), blockpos1.add(i, i, i), 0);
-        final IBlockAccess blockAccess = this.worldImitation;
 
-        final ExtendedPath path = this.getActualPathFinder().findPath_Actual(blockAccess, this.entityData, entityIn, maxDistance);
+        final ExtendedPath path = this.getActualPathFinder().findPath_Actual(this.getBlockAccess(), this.entityData, entityIn, maxDistance, this.getCurrentPath());
+//        // TODO test
+//        final ExtendedPath path = ExtendedPath.from(
+//                this.pathFinder.findPath(this.getBlockAccess(), this.entityData.getActualEntity(), entityIn, maxDistance)
+//        );
 
         this.world.profiler.endSection();
 
@@ -1064,14 +1178,17 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         return path;
     }
 
-    // TODO // TODO что именно?
     @Override
     public boolean tryMoveToEntityLiving(final Entity entityIn, final double speedIn) {
         if (this.diggingEnabled && IsDiggingRightNow.isDiggingRightNow(this.entity)) {
+//            // TODO remove debug
+//            System.out.println("It's digging right now");
             return true;
         }
 
         final Path path = this.getPathToEntityLiving(entityIn);
+//        // TODO remove debug
+//        System.out.println("Path: " + path);
         return path != null && this.setPath(path, speedIn);
     }
 
@@ -1113,15 +1230,44 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         return this.getCurrentPath();
     }
 
+    // TODO remove debug
+    private void printDebugNew() {
+        if (this.totalTicks % 10 == 0) {
+            System.out.println("Entity: " + this.entityData
+                    + " || Current path: " + getCurrentPath()
+
+                    + (this.getCurrentPath() != null
+                    ? " || Index/Length: " + getCurrentPath().getCurrentPathIndex() + "/" + getCurrentPath().getCurrentPathLength()
+                    : "")
+
+                    + " || Target pos: " + this.getTargetPos()
+                    + " || Attack target: " + this.entityData.getActualEntity().getAttackTarget()
+            );
+        }
+    }
+
     @Override
     public void onUpdateNavigation() {
         ++this.totalTicks;
 
+        printDebugNew();
+
+//        // TODO remove debug
+//        if (this.totalTicks % 20 == 0) {
+//            System.out.println("Current path: " + this.getCurrentPath());
+//        }
+
+        // TODO remove debug
+        if (false) {
+            printDebugHuy();
+        }
+
         /*
-        Если цель моба это другая сущность, то нужно регулярно обновлять this.targetPos,
+        Если цель моба это сущность, то нужно регулярно обновлять this.targetPos,
         так как мобы и игроки, обычно, не стоят на месте, а двигаются.
          */
-        if (this.world.getTotalWorldTime() % UPDATE_TARGET_POS_INTERVAL == 0) {
+//        if (this.world.getTotalWorldTime() % UPDATE_TARGET_POS_INTERVAL == 0) {
+        if (isAsync() && this.world.getTotalWorldTime() % UPDATE_TARGET_POS_INTERVAL == 0) {
             updateTargetPos();
             /*
             Нужно не только обновлять целевую точку, но и корректировать путь, если путь отклонился.
@@ -1171,7 +1317,7 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 
             try {
                 if (!noPathCached) {
-                    Vec3d entityPosOnPath = currentPath.getPosition(this.entity);
+                    Vec3d entityPosOnPath = currentPath.getPosition(this.entity); // IDE, здесь нет NPE
 //                BlockPos blockpos = (new BlockPos(entityPosOnPath)).down();
 //                AxisAlignedBB axisalignedbb = this.world.getBlockState(blockpos).getBoundingBox(this.world, blockpos);
                     final AsyncBlockPosPool.AnotherPooledMutableBlockPos blockPos = AsyncBlockPosPool.retain(
@@ -1216,6 +1362,10 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 
                 if (targetVec != null) {
                     this.entity.getMoveHelper().setMoveTo(targetVec.x, targetVec.y, targetVec.z, this.speed);
+                    // TODO использовать getPathablePosY для Y-координаты, как советует Grok
+//                    // Adjust Y like path points: use pathable Y or entity.posY
+//                    double adjustedY = this.getPathablePosY();
+//                    this.entity.getMoveHelper().setMoveTo(targetVec.x, adjustedY, targetVec.z, this.speed);
                 }
             }
         }
@@ -1223,22 +1373,53 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 //        this.debugOnStuck(); // TODO remove debug
     }
 
+    // TODO remove debug
+    private void printDebugHuy() {
+        if (this.entity.ticksExisted % 20 == 0) {
+            if (this.currentPath != null && this.currentPath.getPathPoints() != null && this.currentPath.pathLength > 0) {
+
+                StringBuilder log = new StringBuilder();
+                int index = 0;
+
+                for (final ExtendedPathPoint point : this.currentPath.getPathPoints()) {
+                    if (point != null) {
+
+                        log
+                                .append(",,,   PathPoint №").append(index)
+                                .append("  || Distance from mob By X/Y/Z: ").append(
+                                        (point.x - ((int) this.entity.posX))
+                                                + "," + (point.y - ((int) this.entity.posY))
+                                                + "," + (point.z - ((int) this.entity.posZ))
+                                )
+                                .append("  || NodeType: ").append(point.nodeType)
+                                .append("  || Block at this pos: ").append(
+                                        this.world.getBlockState(new BlockPos(point.x, point.y, point.z))
+                                );
+
+                    }
+
+                    index++;
+                }
+
+                System.out.println(log);
+            }
+        }
+    }
+
     public static final int PATH_SHORTENING_INTERVAL = 5;
 
+    // TODO копипаста кода, можно решить перегрузкой метода shortenPath()
     @Override
     protected void pathFollow() {
-        final Vec3d entityPosVec = this.getEntityPosition();
         final ExtendedPath currentPath = this.getCurrentPath();
+        final Vec3d entityPosVec = this.getEntityPosition();
 
         int effectivePathLength = currentPath.getCurrentPathLength();
 
-        // Код, необходимый для сокращения пути, которое в цикле тика отключено
-        if (false) {
-            for (int pathIndex = currentPath.getCurrentPathIndex(); pathIndex < currentPath.getCurrentPathLength(); ++pathIndex) {
-                if ((double) currentPath.getPathPointFromIndex(pathIndex).y != Math.floor(entityPosVec.y)) {
-                    effectivePathLength = pathIndex;
-                    break;
-                }
+        for (int pathIndex = currentPath.getCurrentPathIndex(); pathIndex < currentPath.getCurrentPathLength(); ++pathIndex) {
+            if ((double) currentPath.getPathPointFromIndex(pathIndex).y != Math.floor(entityPosVec.y)) {
+                effectivePathLength = pathIndex;
+                break;
             }
         }
 
@@ -1253,21 +1434,11 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
             currentPath.setCurrentPathIndex(currentPath.getCurrentPathIndex() + 1);
         }
 
-//        final int effectiveWidth = MathHelper.ceil(this.entity.width);
-//        final int effectiveHeight = MathHelper.ceil(this.entity.height);
-        final int effectiveWidth = 1;
-        final int effectiveHeight = 1;
+        final int effectiveWidth = MathHelper.ceil(this.entity.width);
+        final int effectiveHeight = MathHelper.ceil(this.entity.height);
 
-//        for (int lastPointIndex = effectivePathLength - 1; lastPointIndex >= currentPath.getCurrentPathIndex(); --lastPointIndex) {
-//            if (this.isDirectPathBetweenPoints(entityPosVec, currentPath.getVectorFromIndex(this.entity, lastPointIndex), effectiveWidth, effectiveHeight, effectiveWidth)) {
-//                currentPath.setCurrentPathIndex(lastPointIndex);
-//                break;
-//            }
-//        }
-
-        // TODO разобраться с этим делом
-        // TODO на самом деле, не нужно срезать путь в цикле тика - каждое вычисление пути срезает по прямой, и этого достаточно.
-        if (false && this.totalTicks % PATH_SHORTENING_INTERVAL == 0) {
+//        if (this.totalTicks % PATH_SHORTENING_INTERVAL == 0) {
+        if (true) {
             if (isAsync()) {
                 final int finalEffectivePathLength = effectivePathLength;
                 executor().submitBatch(() -> {
@@ -1281,24 +1452,53 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
             }
         }
 
-        // TODO remove
-//        if (true) {
-//            shortenPath(currentPath, effectivePathLength, entityPosVec, effectiveWidth, effectiveHeight);
-//        }
-
         this.checkForStuck(entityPosVec);
+
+        // TODO remove debug
+        if (false) {
+            debugPathFollow();
+        }
+    }
+
+    // TODO remove debug
+    private void debugPathFollow() {
+        ExtendedPath path = this.getCurrentPath();
+        System.out.println("Current path: " + path
+                + (path != null ? " || Current path index/length: " + path.getCurrentPathIndex() + "/" + path.getCurrentPathLength() : "")
+                + " || Entity position: " + new BlockPos(this.entity)
+                + " || Target pos: " + this.getTargetPos()
+                + (this.entity.getAttackTarget() != null ? " || Pos of attack target: " + new BlockPos(this.entity.getAttackTarget()) : "")
+        );
     }
 
     @AsyncCallIsPossible
-    protected static Vec3d getVectorFromPathIndex(final ExtendedPath path, final EntityDataProvider entityIn, final int index) {
+    protected static Vec3d getVectorFromPathIndex(final ExtendedPath path, final EntityDataProvider entityIn, int index) {
+        // Совет ChatGPT
+        if (index < 0) {
+            index = 0;
+        }
         double d0 = (double) path.getPathPoints()[index].x + (double) ((int) (entityIn.getWidth() + 1.0F)) * 0.5D;
         double d1 = (double) path.getPathPoints()[index].y;
         double d2 = (double) path.getPathPoints()[index].z + (double) ((int) (entityIn.getWidth() + 1.0F)) * 0.5D;
+//        // TODO remove debug
+//        System.out.println("X: " + d0 + ", Y: " + d1 + ", Z: " + d2);
         return new Vec3d(d0, d1, d2);
     }
 
     @AsyncCallIsPossible
-    protected void shortenPath(final @Nullable Path origin) {
+    public void shortenPath(final @Nullable Path origin) {
+        shortenPath(origin, Integer.MIN_VALUE);
+    }
+
+    /**
+     * "Сократить путь" - означает "перепрыгнуть от текущего индекса к максимально дальнему,
+     * если между ними можно пройти по прямой". Технически, Path строится как "лесенка" (углами),
+     * это идёт вразрез со здравым смыслом (живые существа ходят по прямой, по кротчайшему пути).
+     * @param alt_nextPoint Если > 0, включён альтернативный режим. В нём максимально дальняя точка
+     *                      ограничена заданным значением.
+     */
+    @AsyncCallIsPossible
+    protected void shortenPath(final @Nullable Path origin, final int alt_nextPoint) {
         if (!(origin instanceof ExtendedPath)) {
             return;
         }
@@ -1308,14 +1508,18 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
             return;
         }
 
-        // TODO проверка
-//        final @Nullable EntityLivingBase attackTarget = this.entity.getAttackTarget();
-//        if (attackTarget == null) {
-//            return;
+//        // TODO remove debug
+////        if (alt_nextPoint == 199) {
+//        if (true) {
+//            System.out.println("Shorten path, so...");
+//            System.out.println("Path is: " + path);
 //        }
-//        if (this.entity.getDistance(attackTarget) <= 6) {
-//            return;
-//        }
+
+        if (path.isShorted()) {
+//            // TODO remove debug
+//            System.out.println("This path is already shorted");
+            return;
+        }
 
         final Vec3d entityPosVec = this.getEntityPosition();
 
@@ -1330,7 +1534,7 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         final int effectiveWidth = MathHelper.ceil(this.entityData.getWidth());
         final int effectiveHeight = MathHelper.ceil(this.entityData.getHeight());
 
-        shortenPath(path, effectivePathLength, entityPosVec, effectiveWidth, effectiveHeight);
+        shortenPath(path, effectivePathLength, alt_nextPoint, entityPosVec, effectiveWidth, effectiveHeight);
     }
 
     @AsyncCallIsPossible
@@ -1338,17 +1542,102 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
             final ExtendedPath path, final int effectivePathLength,
             final Vec3d entityPosVec, final int effectiveWidth, final int effectiveHeight
     ) {
-        for (int lastPointIndex = effectivePathLength - 1; lastPointIndex >= path.getCurrentPathIndex(); --lastPointIndex) {
-            if (this.isDirectPathBetweenPoints(
-                    entityPosVec,
+        shortenPath(path, effectivePathLength, -1, entityPosVec, effectiveWidth, effectiveHeight);
+    }
+
+    @AsyncCallIsPossible
+    protected void shortenPath(
+            final ExtendedPath path, final int effectivePathLength, int alt_nextPoint,
+            final Vec3d entityPosVec, final int effectiveWidth, final int effectiveHeight
+    ) {
+        if (alt_nextPoint > 0) {
+            for (int nextPointIndex = path.getCurrentPathIndex() + alt_nextPoint;
+                 alt_nextPoint > 0;
+                 alt_nextPoint--, nextPointIndex--
+            ) {
+                if (nextPointIndex >= path.getCurrentPathLength()) {
+                    nextPointIndex = path.getCurrentPathLength() - 1;
+                }
+                if (this.isDirectPathBetweenPoints_Actual(
+                        entityPosVec,
+                        getVectorFromPathIndex(path, this.entityData, nextPointIndex),
+                        effectiveWidth, effectiveHeight, effectiveWidth
+                )) {
+                    path.setCurrentPathIndex(nextPointIndex);
+                    break;
+                }
+            }
+
+        } else {
+//            // TODO remove debug
+//            System.out.println("Path: " + path + " || Index/Length: " + path.getCurrentPathIndex() + "/" + path.getCurrentPathLength());
+//            System.out.println("Start from " + (effectivePathLength - 1));
+
+//            // TODO test
+//            ExtendedPathPoint lastPoint = path.getFinalPathPoint_Extended();
+//            if (lastPoint != null
+//                    && path.getCurrentPathLength() <= tooCloseToo_ShortPathLength
+//                    && tooCloseToPathFinish(lastPoint.x, lastPoint.z)
+//            ) {
+//                path.shortenPath();
+//                return;
+//            }
+
+            for (int lastPointIndex = effectivePathLength - 1;
+                 lastPointIndex >= path.getCurrentPathIndex();
+                 --lastPointIndex
+            ) {
+//                // TODO remove debug
+//                System.out.println("Iteration...");
+                if (this.isDirectPathBetweenPoints_Actual(
+                        entityPosVec,
 //                            currentPath.getVectorFromIndex(this.entity, lastPointIndex),
-                    getVectorFromPathIndex(path, this.entityData, lastPointIndex),
-                    effectiveWidth, effectiveHeight, effectiveWidth
-            )) {
-                path.setCurrentPathIndex(lastPointIndex);
-                break;
+                        getVectorFromPathIndex(path, this.entityData, lastPointIndex),
+                        effectiveWidth, effectiveHeight, effectiveWidth,
+                        false,
+                        true
+                )) {
+                    // TODO Сразу после выдачи разрешения на копание, эта проверка срабатывает,
+                    //  и индекс пути перепрыгивает сквозь стену
+//                    // TODO remove debug
+//                    System.out.println("New index: " + lastPointIndex);
+                    path.setCurrentPathIndex(lastPointIndex);
+                    break;
+                }
             }
         }
+
+        // Поставить флаг
+        path.shortenPath();
+    }
+
+    private boolean tooCloseToPathFinish(int x, int z) {
+        return tooCloseToTargetPos(x, z) || tooCloseToAttackTarget(x, z);
+    }
+
+    private boolean tooCloseToTargetPos(int x, int z) {
+        BlockPos targetPos = this.getTargetPos();
+        return tooCloseTo_Axis(targetPos.getX(), x) || tooCloseTo_Axis(targetPos.getZ(), z);
+    }
+
+    private boolean tooCloseToAttackTarget(int x, int z) {
+        @Nullable EntityLivingBase attackTarget = this.entity.getAttackTarget();
+        if (attackTarget == null)
+            return false;
+        return tooCloseTo_Axis(attackTarget.posX, x) || tooCloseTo_Axis(attackTarget.posZ, z);
+    }
+
+    private boolean tooCloseTo_Axis(double a, int b) {
+        return tooCloseTo_Axis(MathHelper.floor(a), b);
+    }
+
+    private static final int tooCloseToo_ShortPathLength = 4; // TODO from config
+
+//    private static final int tooCloseToo_Threshold = 3; // TODO from config
+    private static final int tooCloseToo_Threshold = 2; // TODO from config
+
+    private boolean tooCloseTo_Axis(int a, int b) {
+        return Math.abs(a - b) <= tooCloseToo_Threshold;
     }
 
     private Vec3d previousVector = null;
@@ -1498,7 +1787,7 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
                     i,
                     MathHelper.floor(this.entityData.getPosZExact())
             );
-            Block block = this.worldImitation.getBlockState(pos).getBlock();
+            Block block = this.getBlockAccess().getBlockState(pos).getBlock();
             int j = 0;
 
             while (block == Blocks.FLOWING_WATER || block == Blocks.WATER) {
@@ -1508,7 +1797,7 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
                         i,
                         MathHelper.floor(this.entityData.getPosZExact())
                 );
-                block = this.worldImitation.getBlockState(pos).getBlock();
+                block = this.getBlockAccess().getBlockState(pos).getBlock();
                 ++j;
 
                 if (j > 16) {
@@ -1557,162 +1846,450 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
     }
 
     @Override
+    public EntityLivingDataProvider getEntityData() {
+        return null;
+    }
+
+    @Override
+    public WorldDataProvider getWorldData() {
+        return null;
+    }
+
     @AsyncCallIsPossible
-    protected boolean isDirectPathBetweenPoints(
+    @Override
+    public boolean isDirectPathBetweenPoints_Actual(
+            final Vec3d posVec31, final Vec3d posVec32
+    ) {
+        final int width = MathHelper.ceil(this.entityData.getWidth());
+        final int height = MathHelper.ceil(this.entityData.getHeight());
+        return isDirectPathBetweenPoints_Actual(posVec31, posVec32, width, height, width, true, false);
+    }
+
+    @Override
+    public boolean isDirectPathBetweenPoints_Actual(Vec3d posVec31, Vec3d posVec32, int sizeX, int sizeY, int sizeZ, boolean directPathIfTooClose) {
+        return false;
+    }
+
+
+    @AsyncCallIsPossible
+    public boolean isDirectPathBetweenPoints_Actual(
             final Vec3d posVec31, final Vec3d posVec32,
             int sizeX, final int sizeY, int sizeZ
     ) {
-        int i = MathHelper.floor(posVec31.x);
-        int j = MathHelper.floor(posVec31.z);
-        double d0 = posVec32.x - posVec31.x;
-        double d1 = posVec32.z - posVec31.z;
-        final double d2 = d0 * d0 + d1 * d1;
+        return isDirectPathBetweenPoints_Actual(posVec31, posVec32, sizeX, sizeY, sizeZ, false, false);
+    }
 
-        if (d2 < 1.0E-8D) {
-            return false;
+//    @AsyncCallIsPossible
+//    protected boolean isDirectPathBetweenPoints(
+//            final Vec3d posVec31, final Vec3d posVec32,
+//            int sizeX, final int sizeY, int sizeZ
+//    ) {
+    @AsyncCallIsPossible
+    protected boolean isDirectPathBetweenPoints_Actual(
+            final Vec3d posVec31, final Vec3d posVec32,
+            int sizeX, final int sizeY, int sizeZ,
+            boolean directPathIfTooClose,
+            boolean debug // TODO remove debug
+    ) {
+        debug = false;
+
+//        // TODO test
+//        if (true) {
+//            return super.isDirectPathBetweenPoints(posVec31, posVec32, sizeX, sizeY, sizeZ);
+//        }
+
+        int pos1x = MathHelper.floor(posVec31.x);
+        int pos1z = MathHelper.floor(posVec31.z);
+//        int useY = MathHelper.floor(posVec31.y);
+
+//        // TODO test
+//        // TODO вынести из этого метода в отдельный метод 'pre-call', чтобы сделать возможным асинхронное выполнение
+//        if (tooCloseToPathFinish(pos1x, pos1z)) {
+//            return false;
+//        }
+
+        double directionX = posVec32.x - posVec31.x;
+        double directionZ = posVec32.z - posVec31.z;
+        final double distanceSq = directionX * directionX + directionZ * directionZ;
+
+        if (distanceSq < 1.0E-8D) {
+            // TODO remove debug
+            if (debug) {
+                System.out.println("01");
+            }
+//            return false; // Код из ванильного PathNavigateGround
+            // цель практически совпадает с источником — не отвергаем путь,
+            // считаем эту точку достижимой (иначе короткие/нулевые векторы ломают сокращение).
+//            return true; // Совет ChatGPT, обоснование выше
+            return directPathIfTooClose;
 
         } else {
-            final double d3 = 1.0D / Math.sqrt(d2);
-            d0 = d0 * d3;
-            d1 = d1 * d3;
+            final double multiplierSqrt = 1.0D / Math.sqrt(distanceSq);
+            // Превращаем разницу двух векторов в направление "куда смотреть"
+            directionX = directionX * multiplierSqrt;
+            directionZ = directionZ * multiplierSqrt;
             sizeX = sizeX + 2;
             sizeZ = sizeZ + 2;
 
-            if (!this.isSafeToStandAt(i, (int) posVec31.y, j, sizeX, sizeY, sizeZ, posVec31, d0, d1)) {
+//            if (!this.isSafeToStandAt(pos1x, (int) posVec31.y, pos1z, sizeX, sizeY, sizeZ, posVec31, directionX, directionZ)) {
+            // Совет ChatGPT - заменить приведение float -> int на floor
+//            if (!this.isSafeToStandAt(pos1x, MathHelper.floor(posVec31.y), pos1z, sizeX, sizeY, sizeZ, posVec31, directionX, directionZ, debug)) {
+            if (!this.isSafeToStandAt(pos1x, MathHelper.floor(posVec31.y), pos1z, this.entityData, debug)) {
+                // TODO remove debug
+                if (debug) {
+                    System.out.println("02");
+                }
                 return false;
 
             } else {
-                sizeX = sizeX - 2;
-                sizeZ = sizeZ - 2;
-                final double d4 = 1.0D / Math.abs(d0);
-                final double d5 = 1.0D / Math.abs(d1);
-                double d6 = (double)i - posVec31.x;
-                double d7 = (double)j - posVec31.z;
+//                sizeX = sizeX - 2;
+//                sizeZ = sizeZ - 2;
+                final double d4 = 1.0D / Math.abs(directionX);
+                final double d5 = 1.0D / Math.abs(directionZ);
+                double d6 = (double) pos1x - posVec31.x;
+                double d7 = (double) pos1z - posVec31.z;
 
-                if (d0 >= 0.0D) {
+                if (directionX >= 0.0D) {
                     ++d6;
                 }
-
-                if (d1 >= 0.0D) {
+                if (directionZ >= 0.0D) {
                     ++d7;
                 }
 
-                d6 = d6 / d0;
-                d7 = d7 / d1;
-                int k = d0 < 0.0D ? -1 : 1;
-                int l = d1 < 0.0D ? -1 : 1;
-                final int i1 = MathHelper.floor(posVec32.x);
-                final int j1 = MathHelper.floor(posVec32.z);
-                int k1 = i1 - i;
-                int l1 = j1 - j;
+                d6 = d6 / directionX;
+                d7 = d7 / directionZ;
+//                int posOrNegStepX = directionX < 0.0D ? -1 : 1;
+//                int posOrNegStepZ = directionZ < 0.0D ? -1 : 1;
+                byte posOrNegStepX = directionX < 0.0D ? (byte) -1 : (byte) 1;
+                byte posOrNegStepZ = directionZ < 0.0D ? (byte) -1 : (byte) 1;
+                final int targetVecActualX = MathHelper.floor(posVec32.x);
+                final int targetVecActualZ = MathHelper.floor(posVec32.z);
+                int k1 = targetVecActualX - pos1x;
+                int l1 = targetVecActualZ - pos1z;
 
-                while (k1 * k > 0 || l1 * l > 0) {
+                while (k1 * posOrNegStepX > 0 || l1 * posOrNegStepZ > 0) {
                     if (d6 < d7) {
                         d6 += d4;
-                        i += k;
-                        k1 = i1 - i;
+                        pos1x += posOrNegStepX;
+                        k1 = targetVecActualX - pos1x;
 
                     } else {
                         d7 += d5;
-                        j += l;
-                        l1 = j1 - j;
+                        pos1z += posOrNegStepZ;
+                        l1 = targetVecActualZ - pos1z;
                     }
 
-                    if (!this.isSafeToStandAt(i, (int) posVec31.y, j, sizeX, sizeY, sizeZ, posVec31, d0, d1)) {
+//                    if (!this.isSafeToStandAt(pos1x, (int) posVec31.y, pos1z, sizeX, sizeY, sizeZ, posVec31, directionX, directionZ)) {
+                    // Совет ChatGPT - заменить приведение float -> int на floor
+//                    if (!this.isSafeToStandAt(pos1x, MathHelper.floor(posVec31.y), pos1z, sizeX, sizeY, sizeZ, posVec31, directionX, directionZ, debug)) {
+                    if (!this.isSafeToStandAt(pos1x, MathHelper.floor(posVec31.y), pos1z, this.entityData, debug)) {
+                        // TODO remove debug
+                        if (debug) {
+                            System.out.println("03");
+                        }
+                        return false;
+                    }
+
+                    /*
+                    Две дополнительных проверки ниже предотвращают проблему - моб срезает путь сквозь ближайшие блоки стены.
+                    Это неотъемлемая часть алгоритма: Проверять смежные блоки по сторонам при движении проверяющего луча по диагонали,
+                    потому что точка проходит по диагонали, а объём требует пространство на соседних блоках для прохождения.
+                    Ванилла компенсирует это за счёт раздувания проверяемой области, но я - нет.
+                     */
+                    if (!isSafeToStandAt(pos1x - posOrNegStepX, MathHelper.floor(posVec31.y), pos1z, this.entityData, debug)) {
+                        // TODO remove debug
+                        if (debug) {
+                            System.out.println("03-b");
+                        }
+                        return false;
+                    }
+                    if (!isSafeToStandAt(pos1x, MathHelper.floor(posVec31.y), pos1z - posOrNegStepZ, this.entityData, debug)) {
+                        // TODO remove debug
+                        if (debug) {
+                            System.out.println("03-c");
+                        }
                         return false;
                     }
                 }
 
+                // TODO remove debug
+                if (debug) {
+                    System.out.println("04");
+                }
                 return true;
             }
         }
     }
 
+//    @AsyncCallIsPossible
+//    private boolean isSafeToStandAt(
+//            final int x, final int y, final int z, final int sizeX, final int sizeY, final int sizeZ,
+//            final Vec3d entityPosVec, final double directionX, final double directionZ
+//    ) {
     @AsyncCallIsPossible
     private boolean isSafeToStandAt(
-            final int x, final int y, final int z, final int sizeX, final int sizeY, final int sizeZ,
-            final Vec3d vec31, final double p_179683_8_, final double p_179683_10_
+            final int x, final int y, final int z,
+            final EntityDataProvider entity,
+            boolean debug // TODO remove debug
     ) {
-        int i = x - sizeX / 2;
-        int j = z - sizeZ / 2;
+        debug = false;
+        /*
+        Моя версия алгоритма берёт только блоки, непосредственно занятые хитбоксом моба, без "лишних" блоков вокруг.
+        Это должно разрешить перепрыгивать индекс, когда моб идёт по узкому коридору вдоль стены (в ваниле с этим проблема).
+        Берутся размеры оригинального моба с учётом направления пути: Если моб занимает несколько блоков по X/Z,
+        то логично считать, что этот объём будет впереди, по ходу движения.
+         */
+        AxisAlignedBB hitbox = entity.getHitBox();
+        IntOpenHashSet occupiedX = EntityBlockOccupancy.getAllBlocksWithinHitbox(hitbox.minX, hitbox.maxX, x);
+        IntOpenHashSet occupiedY = EntityBlockOccupancy.getAllBlocksWithinHitbox(hitbox.minY, hitbox.maxY, y);
+        IntOpenHashSet occupiedZ = EntityBlockOccupancy.getAllBlocksWithinHitbox(hitbox.minZ, hitbox.maxZ, z);
 
-        if (!this.isPositionClear(i, y, j, sizeX, sizeY, sizeZ, vec31, p_179683_8_, p_179683_10_)) {
+//        if (!this.isPositionClear(useX, y, useZ, sizeX, sizeY, sizeZ, entityPosVec, directionX, directionZ)) {
+        if (!this.isPositionClear(entity, occupiedX, occupiedY, occupiedZ)) {
+            // TODO remove debug
+            if (debug) {
+                System.out.println("isSafeToStandAt-01");
+            }
             return false;
 
         } else {
-            for (int k = i; k < i + sizeX; ++k) {
-                for (int l = j; l < j + sizeZ; ++l) {
+//            for (int shiftInsideSizeX = useX; shiftInsideSizeX < useX + sizeX; ++shiftInsideSizeX) {
+//                for (int shiftInsideSizeZ = useZ; shiftInsideSizeZ < useZ + sizeZ; ++shiftInsideSizeZ) {
+//
+//                    double relativeX = (double) shiftInsideSizeX + 0.5D - entityPosVec.x;
+//                    double relativeZ = (double) shiftInsideSizeZ + 0.5D - entityPosVec.z;
+//
+//                    if (relativeX * directionX + relativeZ * directionZ >= 0.0D) {
+////                        PathNodeType pathnodetype = this.nodeProcessor.getPathNodeType(this.world, shiftInsideSizeX, y - 1, shiftInsideSizeZ, this.entity, sizeX, sizeY, sizeZ, true, true);
+//
+//                    }
+//                }
+//            }
 
-                    double d0 = (double)k + 0.5D - vec31.x;
-                    double d1 = (double)l + 0.5D - vec31.z;
-
-                    if (d0 * p_179683_8_ + d1 * p_179683_10_ >= 0.0D) {
-//                        PathNodeType pathnodetype = this.nodeProcessor.getPathNodeType(this.world, k, y - 1, l, this.entity, sizeX, sizeY, sizeZ, true, true);
-                        ExtendedPathNodeType pathnodetype = this.getActualNodeProcessor().getPathNodeTypeAAA(
-                                this.worldImitation, k, y - 1, l, this.entityData, sizeX, sizeY, sizeZ, true, true
-                        );
-
-                        if (pathnodetype == ExtendedPathNodeType.WATER) {
-                            return false;
-                        }
-
-                        if (pathnodetype == ExtendedPathNodeType.LAVA) {
-                            return false;
-                        }
-
-                        if (pathnodetype == ExtendedPathNodeType.OPEN) {
-                            return false;
-                        }
-
-                        pathnodetype = this.getActualNodeProcessor().getPathNodeTypeAAA(
-                                this.worldImitation, k, y, l, this.entityData, sizeX, sizeY, sizeZ, true, true
-                        );
-//                        final float f = this.entity.getPathPriority(pathnodetype);
-                        final float f = EntityPathPriority.getPathPriority(this.entityData, pathnodetype);
-
-                        if (f < ExtendedPathNodeType.Constants.NORMAL_PRIORITY || f >= ExtendedPathNodeType.Constants.DANGER_PRIORITY) {
-                            return false;
-                        }
-
-                        if (pathnodetype == ExtendedPathNodeType.DAMAGE_FIRE
-                                || pathnodetype == ExtendedPathNodeType.DANGER_FIRE
-                                || pathnodetype == ExtendedPathNodeType.DAMAGE_OTHER
-                        ) {
-                            return false;
-                        }
-                    }
-                }
+            // TODO убедиться, что 'y - 1' действительно проверяет блок под ногами моба
+            ExtendedPathNodeType pathnodetype = this.getActualNodeProcessor().getPathNodeTypeAAA(
+                    getBlockAccess(), x, y - 1, z,
+                    this.entityData, occupiedX.size(), occupiedY.size(), occupiedZ.size(),
+                    true, true, false
+            );
+            // TODO remove debug
+            if (debug) {
+                printDebugPathNodeType(pathnodetype, x, y - 1, z);
             }
 
+            if (pathnodetype == ExtendedPathNodeType.WATER) {
+                // TODO remove debug
+                if (debug) {
+                    System.out.println("isSafeToStandAt-02 (WATER)");
+                }
+                return false;
+            }
+
+            if (pathnodetype == ExtendedPathNodeType.LAVA) {
+                // TODO remove debug
+                if (debug) {
+                    System.out.println("isSafeToStandAt-03 (LAVA)");
+                }
+                return false;
+            }
+
+            if (pathnodetype == ExtendedPathNodeType.OPEN) {
+                // TODO remove debug
+                if (debug) {
+                    System.out.println("isSafeToStandAt-04 (OPEN)");
+                }
+                return false;
+            }
+
+            pathnodetype = this.getActualNodeProcessor().getPathNodeTypeAAA(
+                    getBlockAccess(), x, y, z,
+                    this.entityData, occupiedX.size(), occupiedY.size(), occupiedZ.size(),
+                    true, true, false
+            );
+            // TODO remove debug
+            if (debug) {
+                printDebugPathNodeType(pathnodetype, x, y, z);
+            }
+
+            if (pathnodetype.isAnyDigging()) {
+                /*
+                Не нужно перепрыгивать индекс через ещё не прокопанные стены - это напрочь ломает всё поведение
+                 */
+                return false;
+            }
+//                        final float priority = this.entity.getPathPriority(pathnodetype);
+            final float priority = EntityPathPriority.getPathPriority(this.entityData, pathnodetype);
+            // TODO remove debug
+            if (debug) {
+                System.out.println("Priority: " + priority);
+            }
+
+            if (priority < ExtendedPathNodeType.Constants.NORMAL_PRIORITY || priority >= ExtendedPathNodeType.Constants.DANGER_PRIORITY) {
+                // TODO remove debug
+                if (debug) {
+                    System.out.println("05-isSafeToStandAt");
+                }
+                return false;
+            }
+
+            if (pathnodetype == ExtendedPathNodeType.DAMAGE_FIRE
+                    || pathnodetype == ExtendedPathNodeType.DANGER_FIRE
+                    || pathnodetype == ExtendedPathNodeType.DAMAGE_OTHER
+            ) {
+                // TODO remove debug
+                if (debug) {
+                    System.out.println("06-isSafeToStandAt");
+                }
+                return false;
+            }
+
+            // TODO remove debug
+            if (debug) {
+                System.out.println("isSafeToStandAt-true");
+            }
             return true;
         }
     }
 
+    private void printDebugPathNodeType(ExtendedPathNodeType nodeType, int x, int y, int z) {
+        System.out.println(nodeType.getClass().getSimpleName()
+                + " at pos XYZ {" + x + ", " + y + ", " + z + "}"
+                + " is: " + nodeType
+                + " || Block placed at this pos is: " + this.getBlockAccess()
+                .getBlockState(new BlockPos(x, y, z))
+                .getBlock()
+                .getRegistryName().toString()
+        );
+    }
+
+//    @AsyncCallIsPossible
+//    private boolean isPositionClear(
+//            final int x, final int y, final int z, final int sizeX, final int sizeY, final int sizeZ,
+//            final Vec3d entityPosVec, final double directionX, final double directionZ
+//    ) {
+//        final AsyncBlockPosPool.AnotherPooledMutableBlockPos pos1 = AsyncBlockPosPool.retain(x, y, z);
+//        final AsyncBlockPosPool.AnotherPooledMutableBlockPos pos2 = AsyncBlockPosPool.retain(x + sizeX - 1, y + sizeY - 1, z + sizeZ - 1);
+//
+//        // TODO remove debug
+//        System.out.println("pos1: " + pos1 + " || pos2: " + pos2);
+//
+////        for (final BlockPos blockpos : BlockPos.getAllInBox(new BlockPos(x, y, z), new BlockPos(x + sizeX - 1, y + sizeY - 1, z + sizeZ - 1))) {
+//        for (final BlockPos blockpos : BlockPos.getAllInBox(pos1, pos2)) {
+//            final double relativeX = (double) blockpos.getX() + 0.5D - entityPosVec.x;
+//            final double relativeZ = (double) blockpos.getZ() + 0.5D - entityPosVec.z;
+//
+//            if (relativeX * directionX + relativeZ * directionZ >= 0.0D) {
+//                final Block block = this.getBlockAccess().getBlockState(blockpos).getBlock();
+//
+//                if (!block.isPassable(this.getBlockAccess(), blockpos)) {
+//                    AsyncBlockPosPool.release(pos1, pos2);
+//                    // TODO remove debug
+//                    System.out.println("Block is not passable: " + blockpos + " / " + block.getRegistryName().toString());
+//                    return false;
+//                }
+//            }
+//        }
+//
+//        AsyncBlockPosPool.release(pos1, pos2);
+//        return true;
+//    }
+
+    private static final int isPositionClear_UseRandomThreshold = 3; // TODO from config
+
     @AsyncCallIsPossible
-    private boolean isPositionClear(
-            final int x, final int y, final int z, final int sizeX, final int sizeY, final int sizeZ,
-            final Vec3d p_179692_7_, final double p_179692_8_, final double p_179692_10_
-    ) {
-        final AsyncBlockPosPool.AnotherPooledMutableBlockPos pos1 = AsyncBlockPosPool.retain(x, y, z);
-        final AsyncBlockPosPool.AnotherPooledMutableBlockPos pos2 = AsyncBlockPosPool.retain(x + sizeX - 1, y + sizeY - 1, z + sizeZ - 1);
+    private boolean isPositionClear(EntityDataProvider entity, final IntOpenHashSet allX, final IntOpenHashSet allY, final IntOpenHashSet allZ) {
+        AsyncBlockPosPool.AnotherPooledMutableBlockPos pos = AsyncBlockPosPool.retain();
 
-//        for (final BlockPos blockpos : BlockPos.getAllInBox(new BlockPos(x, y, z), new BlockPos(x + sizeX - 1, y + sizeY - 1, z + sizeZ - 1))) {
-        for (final BlockPos blockpos : BlockPos.getAllInBox(pos1, pos2)) {
-            final double d0 = (double) blockpos.getX() + 0.5D - p_179692_7_.x;
-            final double d1 = (double) blockpos.getZ() + 0.5D - p_179692_7_.z;
+        if (allX.size() >= isPositionClear_UseRandomThreshold
+                || allY.size() >= isPositionClear_UseRandomThreshold
+                || allZ.size() >= isPositionClear_UseRandomThreshold
+        ) {
 
-            if (d0 * p_179692_8_ + d1 * p_179692_10_ >= 0.0D) {
-                final Block block = this.getBlockAccess().getBlockState(blockpos).getBlock();
+            Random random = this.entity.getRNG();
 
-                if (!block.isPassable(this.getBlockAccess(), blockpos)) {
-                    AsyncBlockPosPool.release(pos1, pos2);
-                    return false;
+            IntList listX = new IntArrayList(allX);
+            IntList listY = new IntArrayList(allY);
+            IntList listZ = new IntArrayList(allZ);
+            Collections.shuffle(listX, random);
+            Collections.shuffle(listY, random);
+            Collections.shuffle(listZ, random);
+
+            for (int x : listX) {
+                for (int z : listZ) {
+                    for (int y : listY) {
+
+                        pos.setPos(x, y, z);
+                        if (!isPositionClear(pos)) {
+                            /*
+                            На случай вертикальных полублоков или чего-то подобного: блок формально занят,
+                            но через него можно пройти, если хитбокс позволяет
+                             */
+                            if (isPositionPassableByCollision(entity, pos)) {
+                                continue;
+                            }
+                            AsyncBlockPosPool.release(pos);
+                            return false;
+                        }
+
+                    }
+                }
+            }
+
+        } else {
+
+            for (int x : allX) {
+                for (int z : allZ) {
+                    for (int y : allY) {
+
+                        pos.setPos(x, y, z);
+                        if (!isPositionClear(pos)) {
+//                        // TODO remove debug
+//                        System.out.println("Pos: " + pos
+//                                + " block at this pos: " + this.getBlockAccess().getBlockState(pos)
+//                                .getBlock().getRegistryName().toString()
+//                        );
+                            AsyncBlockPosPool.release(pos);
+                            return false;
+                        }
+
+                    }
                 }
             }
         }
 
-        AsyncBlockPosPool.release(pos1, pos2);
+        AsyncBlockPosPool.release(pos);
         return true;
+    }
+
+    @AsyncCallIsPossible
+    private boolean isPositionClear(AsyncBlockPosPool.AnotherPooledMutableBlockPos pos) {
+        final Block block = this.getBlockAccess().getBlockState(pos).getBlock();
+        return block.isPassable(this.getBlockAccess(), pos);
+    }
+
+    @AsyncCallIsPossible
+    private boolean isPositionPassableByCollision(
+            EntityDataProvider entity,
+            AsyncBlockPosPool.AnotherPooledMutableBlockPos pos
+    ) {
+        AxisAlignedBB blockHitbox = this.getBlockAccess().getBlockState(pos).getBoundingBox(
+                this.getBlockAccess(), pos
+        );
+        if (isFullCube(blockHitbox)) {
+            return false;
+        }
+        AxisAlignedBB entityHitboxShifted = new AxisAlignedBB(
+                entity.getHitBox().minX + pos.getX(), entity.getHitBox().minY + pos.getY(), entity.getHitBox().minZ + pos.getZ(),
+                entity.getHitBox().maxX + pos.getX(), entity.getHitBox().maxY + pos.getY(), entity.getHitBox().maxZ + pos.getZ()
+        );
+        return !entityHitboxShifted.intersects(blockHitbox);
+    }
+
+    @AsyncCallIsPossible
+    private boolean isFullCube(AxisAlignedBB blockHitbox) {
+        return blockHitbox.maxX - blockHitbox.minX >= 1
+                && blockHitbox.maxY - blockHitbox.minY >= 1
+                && blockHitbox.maxZ - blockHitbox.minZ >= 1;
     }
 
     @Override
@@ -1749,7 +2326,7 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 
     @AsyncCallOnly
     private ExtendedPath getPathToPos_AsyncActual(final BlockPos pos) {
-        final float maxDistance = this.getPathSearchRange();
+        final float maxDistance = this.getPathSearchRange_Actual();
 //        return getActualPathFinder().findPath_Actual(this.worldImitation, this.entityData, pos, maxDistance);
         return getPathToPos_PathFinderCall(pos, maxDistance);
     }
@@ -1757,13 +2334,17 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 //    @AsyncCallOnly
     @AsyncCallIsPossible
     private ExtendedPath getPathToPos_PathFinderCall(final BlockPos pos, final float maxDistance) {
-        return getActualPathFinder().findPath_Actual(this.worldImitation, this.entityData, pos, maxDistance);
+        return getActualPathFinder().findPath_Actual(getBlockAccess(), this.entityData, pos, maxDistance, this.getCurrentPath());
+//        // TODO test
+//        return ExtendedPath.from(
+//                this.pathFinder.findPath(getBlockAccess(), this.entityData.getActualEntity(), pos, maxDistance)
+//        );
     }
 
     @AsyncCallIsPossible
     private ExtendedPath getPathToPos_Async_ReachingNormal(final BlockPos pos) {
-        final float maxDistance = this.getPathSearchRange();
-        CustomPathFinder pathFinder = this.getActualPathFinder();
+        final float maxDistance = this.getPathSearchRange_Actual();
+        CustomPathFinder pathFinder = this.getActualPathFinder(); // TODO after test, do...
 
         if (this.isDiggingEnabled()) {
             /*
@@ -1775,6 +2356,10 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         try {
 //            return pathFinder.findPath_Actual(this.worldImitation, this.entityData, pos, maxDistance);
             return getPathToPos_PathFinderCall(pos, maxDistance);
+//            // TODO remove debug
+//            ExtendedPath path = getPathToPos_PathFinderCall(pos, maxDistance);
+//            AdvancedReachingAI.printDebug(path);
+//            return path;
 
         } finally {
             if (this.isDiggingEnabled()) {
@@ -1808,11 +2393,19 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         final int y = pos.getY();
         final int z = pos.getZ();
 
-        executor().submitBatch(() -> {
+        if (isAsync()) {
+
+            executor().submitBatch(() -> {
+
+                calculateAndUpdatePathToXYZ(x, y, z, shortenPath);
+
+            });
+
+        } else {
 
             calculateAndUpdatePathToXYZ(x, y, z, shortenPath);
 
-        });
+        }
     }
 
     @Nullable
@@ -1893,6 +2486,10 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 
     @Nullable
     private ExtendedPath getPathToEntity_FromCache(final Entity entity) {
+        if (entity == null) {
+            return null;
+        }
+
 //        return this.getEntityPathFromCache(entity.getEntityId());
 
         final ExtendedPath fromCache = this.getEntityPathFromCache(entity.getEntityId());
@@ -1946,11 +2543,19 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         final int entityY = MathHelper.floor(entity.posY);
         final int entityZ = MathHelper.floor(entity.posZ);
 
-        executor().submitBatch(() -> {
+        if (isAsync()) {
+
+            executor().submitBatch(() -> {
+
+                calculateAndUpdatePathToEntity(entityX, entityY, entityZ, entityID, shortenPath);
+
+            });
+
+        } else {
 
             calculateAndUpdatePathToEntity(entityX, entityY, entityZ, entityID, shortenPath);
 
-        });
+        }
     }
 
     @AsyncCallOnly
@@ -2022,7 +2627,7 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         calculateAndUpdatePathToXYZ(x, y, z, false);
     }
 
-    @AsyncCallOnly
+    @AsyncCallOnly // lie
     private void calculateAndUpdatePathToXYZ(
             final int x, final int y, final int z,
             final boolean shortenPath // TODO redundant
@@ -2046,15 +2651,27 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         AsyncBlockPosPool.release(pos);
     }
 
-    protected void updatePathIfRequired(final BlockPos targetPos) {
+    // TODO переделать PathWorldListener
+    protected void updatePathOnWorldChange(final BlockPos targetPos) {
+        EntityAIDigging breakingAI = EntityAIDigging.getTask(this.entity);
+        if (breakingAI != null && breakingAI.isSelectedOrDestroyedBlock(targetPos)) {
+//            // TODO remove debug
+//            System.out.println("Block has been destroyed - Do nothing!");
+            /*
+            В режиме копания, моб будет ломать блоки, чтобы продвигаться вперёд по пути.
+            Обновлять путь при каждом сломанном поблизости блоки здесь - не требуется.
+             */
+            return;
+        }
+
         /*
         Если моб подошёл вплотную к цели - асинхронное вычисление может сбоить (моб будет вертеться и дёргаться),
         лучше использовать обычное вычисление пути. Это не окажет серьёзного влияния на производительность,
-        потому что путь будет короткий, и не так много мобов могут стоять к игроку вплотную.
+        потому что путь будет короткий, и обычно не так много мобов будут стоять к игроку вплотную.
          */
         if (isCloseEnoughToTarget(targetPos.getX(), targetPos.getY(), targetPos.getZ())) {
             callPathUpdateForPos(targetPos);
-            writePathToField(null);
+            writePathToField(null); // Сбросить текущий путь, чтобы оптимизация не пыталась оглядываться на него (он уже недействителен после обновления)
             writePathToField(this.getPathToPos_Normal(targetPos, true));
             return;
         }
@@ -2064,19 +2681,20 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         Для случаев, когда путь достаточно маленький, и моб может пройти напрямик до последнего узла пути.
          */
 //        if (pathUpdateCondition$shortEnoughOrDirectPath()) {
-        if (false && pathUpdateCondition$shortEnoughOrDirectPath()) { // TODO remove debug
+        if (false && pathUpdateCondition$shortEnoughOrDirectPath()) { // TODO придумать хорошее решение в методе и начать использовать
             return;
         }
 
-        writePathToField(null);
+        writePathToField(null); // То же самое
 //        writePathToField(this.getPathToPos(targetPos));
 //        writePathToField(this.getPathToPos_pathUpdate(targetPos, true));
-        writePathToField(this.getPathToPos_pathUpdate(targetPos, false));
+        writePathToField(this.getPathToPos_pathUpdate(targetPos, false)); // TODO отказаться от кэша и использовать callback
     }
 
     /**
      * Вызывается из метода 'updatePath()'
      */
+    // TODO здесь? (удалить коммент)
     @Nullable
     protected Path getPathToPos_pathUpdate(final BlockPos pos, final boolean updateTargetPosField) {
         final Path path;
@@ -2102,10 +2720,10 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         return path;
     }
 
-    public static final int PATH_LENGTH_TO_UPDATE = 24;
+    public static final int PATH_LENGTH_TO_UPDATE = 24; // TODO from config
     protected boolean pathUpdateCondition$shortEnoughOrDirectPath() {
         final ExtendedPath currentPath = this.getCurrentPath();
-        if (currentPath == null || currentPath.getPathPoints() == null || currentPath.getPathPoints().length <= 0) {
+        if (currentPath == null || currentPath.getPathPoints() == null || currentPath.getPathPoints().length == 0) {
             return false;
         }
 
@@ -2144,7 +2762,8 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         Есть препятствие -> нет прямого пути -> обновить путь.
         Нет препятствия -> продолжить текущий путь -> экономия времени ЦПУ.
          */
-        return isDirectPathBetweenPoints(entityPos, targetPosOnPath, width, height, width);
+        // TODO неверный алгоритм, потому что изначальный путь может быть с поворотами
+        return isDirectPathBetweenPoints_Actual(entityPos, targetPosOnPath, width, height, width);
     }
 
     protected boolean isCloseEnoughToTarget(final double x, final double y, final double z) {
@@ -2194,11 +2813,11 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
     public float getInvalidPathCacheDistance_Scaled(final BlockPos lastPointPos) {
         final double distanceToLastPoint = this.entity.getDistanceSq(lastPointPos);
 
-        if (distanceToLastPoint > Square.square(LONG_DISTANCE_TO_CALCULATE_INVALID_PATH)) {
+        if (distanceToLastPoint > Square.of(LONG_DISTANCE_TO_CALCULATE_INVALID_PATH)) {
             return INVALID_CACHED_PATH_DISTANCE_LONG;
         }
 
-        if (distanceToLastPoint <= Square.square(SHORT_DISTANCE_TO_CALCULATE_INVALID_PATH)) {
+        if (distanceToLastPoint <= Square.of(SHORT_DISTANCE_TO_CALCULATE_INVALID_PATH)) {
             return INVALID_CACHED_PATH_DISTANCE_SHORT;
         }
 
@@ -2255,13 +2874,15 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
             if (callbackFallback == null) {
                 return;
             }
-            server.addScheduledTask(() -> callbackFallback.onPathReady(null));
+//            server.addScheduledTask(() -> callbackFallback.onPathReady(null));
+            callbackFallback.onPathReady(null);
             return;
         }
 
         final @Nullable ExtendedPath currentPath = this.getCurrentPath();
         if (currentPath != null && !currentPath.isFinished() && pos.equals(getTargetPos())) {
-            server.addScheduledTask(() -> callback.onPathReady(currentPath));
+//            server.addScheduledTask(() -> callback.onPathReady(currentPath));
+            callback.onPathReady(currentPath);
             return;
         }
 
@@ -2288,9 +2909,11 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 //            }
 
             if (asyncPath != null && callback != null) {
-                server.addScheduledTask(() -> callback.onPathReady(asyncPath));
+//                server.addScheduledTask(() -> callback.onPathReady(asyncPath));
+                callback.onPathReady(asyncPath);
             } else if (callbackFallback != null) {
-                server.addScheduledTask(() -> callbackFallback.onPathReady(asyncPath));
+//                server.addScheduledTask(() -> callbackFallback.onPathReady(asyncPath));
+                callbackFallback.onPathReady(asyncPath);
             }
 
         });
@@ -2303,22 +2926,58 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 
     @Override
     public void enableDiggingMode() {
+//        // TODO remove debug
+//        System.out.println("Enable digging!");
         this.diggingEnabled = true;
-        for (final NewWalkNodeProcessor processor : this.ALL_NODE_PROCESSORS) {
-            processor.enableDigging();
+        // PathFinder уже вкл/выкл режим копания для своего NodeProcessor - все NodeProcessor'ы будут охвачены
+//        for (final NewWalkNodeProcessor processor : this.ALL_NODE_PROCESSORS) {
+//            processor.enableDigging();
+//        }
+        try {
+            for (final CustomPathFinder pathFinder : this.ALL_PATH_FINDERS) {
+                pathFinder.enableDigging();
+            }
+
+        } catch (ConcurrentModificationException cme) {
+            if (debug) { cme.printStackTrace(); }
         }
     }
 
     @Override
     public void disableDiggingMode() {
+//        // TODO remove debug
+//        System.out.println("Disable digging!");
         this.diggingEnabled = false;
-        for (final NewWalkNodeProcessor processor : this.ALL_NODE_PROCESSORS) {
-            processor.disableDigging();
+        // PathFinder уже вкл/выкл режим копания для своего NodeProcessor - все NodeProcessor'ы будут охвачены
+//        for (final NewWalkNodeProcessor processor : this.ALL_NODE_PROCESSORS) {
+//            processor.disableDigging();
+//        }
+        try {
+            for (final CustomPathFinder pathFinder : this.ALL_PATH_FINDERS) {
+                pathFinder.disableDigging();
+            }
+
+        } catch (ConcurrentModificationException cme) {
+            if (debug) { cme.printStackTrace(); }
         }
     }
 
     @Override
+    public void changeDiggingState(boolean state) {
+
+    }
+
+    @Override
+    public boolean isDigging() {
+        return false;
+    }
+
+    @Override
     public void updatePathAfterDiggingPermission() {
+        if (this.entity == null || this.entity.getAttackTarget() == null) {
+            return;
+        }
+
         // Цель для атаки не может быть null, т.к. ReachTaskSelectionLogic уже выполнил проверку о законности цели в самом начале
         // TODO неправильная логика: в асинхронном случае, будет использован кэщ, который на момент - null.
         //  Лучше использовать callback с отложенной установкой Path на следующем тике по готовности
@@ -2342,11 +3001,19 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         );
         AsyncBlockPosPool.release(pos);
 
-        // TODO remove debug
-        System.out.println("updatePathAfterDiggingPermission");
-        for (EntityPlayer player : this.world.playerEntities) {
-            player.sendMessage(new TextComponentString("updatePathAfterDiggingPermission"));
-        }
+//        // TODO remove debug
+//        System.out.println("updatePathAfterDiggingPermission");
+//        for (EntityPlayer player : this.world.playerEntities) {
+//            player.sendMessage(new TextComponentString("updatePathAfterDiggingPermission"));
+//        }
+    }
+
+    private static final int shortenPathAfterDigging_Limit = 1; // TODO нужен ли здесь конфиг?
+
+    @Override
+    public ExtendedPath shortenPathAfterDigging(final ExtendedPath path) {
+        shortenPath(path, shortenPathAfterDigging_Limit);
+        return path;
     }
 
     private boolean applyDelayedPathEntity() {
@@ -2391,6 +3058,8 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
             }
 
             final @Nullable CachedPathRelativeXYZ cachedEntry = getDelayedPathXYZ(targetPos);
+            // TODO remove debug
+            System.out.println("Target pos: " + targetPos);
             if (cachedEntry == null) {
                 return false;
             }
@@ -2400,6 +3069,8 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
             if (path == null) {
                 return false;
             }
+            // TODO remove debug
+            System.out.println("Path: " + path);
 
             if (path.getCurrentPathLength() <= 0) {
                 return false;
@@ -2442,7 +3113,7 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         if (DistanceSq.getDistanceSq(
                 lastPoint.x, lastPoint.y, lastPoint.z,
                 targetPos.getX(), targetPos.getY(), targetPos.getZ()
-        ) >= Square.square(MAX_DEVIATION_TARGET_POS)) {
+        ) >= Square.of(MAX_DEVIATION_TARGET_POS)) {
 
             correctDeviatedPath();
         }
@@ -2460,6 +3131,9 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         }
     }
 
+    private boolean tooFarFlag = false;
+    private static final float tooFarThreshold = 196; // square of 14
+
     /**
      * Исправляет проблему, наблюдаемую когда моб, атакующий вблизи, подходит вплотную к своей цели.
      * Проблема в том что после первого удара моб начинает немного ждать, и не сразу возобновляет движение к цели.
@@ -2471,20 +3145,47 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
             return;
         }
         /*
-        Оптимизация (тротлинг):
-        isEntityAlive() обращается к кастомной структуре данных от Mojang для проверки HP,
-        лучше сократить эти вызовы.
+        Оптимизация (тротлинг)
          */
-        if (this.entity.ticksExisted % 10 == 0 && !attackTarget.isEntityAlive()) {
+        if (this.tooFarFlag) { // Тротлинг только если цель достаточно далеко
+            if (this.entity.ticksExisted % 10 != 0) {
+                return;
+            }
+        }
+
+        /*
+        Только если моб подошёл достаточно близко
+         */
+//        if (this.entity.getDistanceSq(attackTarget) > 3.2) {
+        double distanceSq = this.entity.getDistanceSq(attackTarget);
+        if (distanceSq > 5.3) {
+            this.tooFarFlag = distanceSq > tooFarThreshold;
             return;
         }
+        /*
+        Edge case - если моб и игрок стоят по разные стороны тонкой стены в лабиринте
+         */
+        if (!this.isDirectPathBetweenPoints_Actual(
+                this.getEntityPosition(),
+                new Vec3d(attackTarget.posX, attackTarget.posY, attackTarget.posZ) // TODO pool and GC
+        )) {
+            return;
+        }
+
+//        // TODO remove debug
+//        if (attackTarget instanceof EntityPlayer) {
+//            ((EntityPlayer) attackTarget).sendMessage(new TextComponentString("moveIfTooClose!"));
+//        }
 
         final Vec3d targetVec = new Vec3d(
                 attackTarget.posX,
                 attackTarget.posY + attackTarget.width / 2D,
                 attackTarget.posZ
         );
-        this.entity.getMoveHelper().setMoveTo(targetVec.x, targetVec.y, targetVec.z, this.speed);
+//        this.entity.getMoveHelper().setMoveTo(targetVec.x, targetVec.y, targetVec.z, this.speed);
+        // Нужно использовать Y-координату моба, а не цели - иначе, когда моб атакует цель,
+        // и та подпрыгивает в воздух от отдачи, моб тоже будет прыгать
+        this.entity.getMoveHelper().setMoveTo(targetVec.x, this.entity.posY, targetVec.z, this.speed);
     }
 
 
@@ -2492,12 +3193,29 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
     Specific stuff...
      */
 
-    public boolean isDirectPathToEntity(final Entity target) {
+//    @Override
+//    public boolean isValidPathFromPointToEntity(final Entity target, final Vec3d pointToCheck) {
+//        final int width = MathHelper.ceil(this.entity.width);
+//        final int height = MathHelper.ceil(this.entity.height);
+//
+//        // TODO неверный алгоритм, переделать
+//        return this.isDirectPathBetweenPoints(
+////                this.getEntityPosition(),
+//                pointToCheck,
+//                isDirectPath$getTargetEntityVector(target),
+//                width, height, width
+//        );
+//    }
+
+    @Override
+    public boolean isValidPathFromPointToPoint(Vec3d target, Vec3d pointToCheck) {
         final int width = MathHelper.ceil(this.entity.width);
         final int height = MathHelper.ceil(this.entity.height);
 
-        return this.isDirectPathBetweenPoints(
-                this.getEntityPosition(),
+        // TODO неверный алгоритм, переделать
+        return this.isDirectPathBetweenPoints_Actual(
+//                this.getEntityPosition(),
+                pointToCheck,
                 isDirectPath$getTargetEntityVector(target),
                 width, height, width
         );
@@ -2507,6 +3225,13 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
         final double d0 = (double) ((int) entity.posX) + (double)((int)(entity.width + 1.0F)) * 0.5D;
         final double d1 = (double) ((int) entity.posY);
         final double d2 = (double) ((int) entity.posZ) + (double)((int)(entity.width + 1.0F)) * 0.5D;
+        return new Vec3d(d0, d1, d2);
+    }
+
+    private static Vec3d isDirectPath$getTargetEntityVector(final Vec3d entityVectorOrigin) {
+        final double d0 = entityVectorOrigin.x + 0.5D;
+        final double d1 = (int) entityVectorOrigin.y;
+        final double d2 = entityVectorOrigin.z + 0.5D;
         return new Vec3d(d0, d1, d2);
     }
 
@@ -2521,10 +3246,14 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 
     @Override
     public void callPathToEntity_ReachingNormal(
-            EntityLivingBase entity,
+            EntityLivingBase entityTarget,
             PathResultCallback callback, PathResultCallback callbackFallback
     ) {
-        AsyncBlockPosPool.AnotherPooledMutableBlockPos pos = AsyncBlockPosPool.retain(entity);
+        if (entityTarget == null) {
+            return;
+        }
+
+        AsyncBlockPosPool.AnotherPooledMutableBlockPos pos = AsyncBlockPosPool.retain(entityTarget);
 
         try {
             final Runnable runnable = () -> reachingNormalPathRunnable(pos, callback);
@@ -2537,17 +3266,41 @@ public class PurpleNavigateGround extends PathNavigateGround implements ICustomN
 
         } catch (Throwable t) {
             t.printStackTrace();
-            callbackFallback.onPathReady(null);
+            if (callbackFallback != null)
+                callbackFallback.onPathReady(null);
 
         } finally {
             AsyncBlockPosPool.release(pos);
         }
     }
 
+    @Override
+    public Path getCachedPathWithoutNewCall(final Entity target) {
+        return this.getPathToEntityLiving_Lazy(target);
+    }
+
+    // TODO usage
+    @Override
+    public Path getCachedPathWithoutNewCall(BlockPos pos) {
+        return null;
+    }
+
+    @Override
+    public int getEntityWidth() {
+        return MathHelper.ceil(this.entityData.getWidth());
+    }
+
+    @Override
+    public int getEntityHeight() {
+        return MathHelper.ceil(this.entityData.getHeight());
+    }
+
     private void reachingNormalPathRunnable(BlockPos pos, PathResultCallback callback) {
-        // TODO remove debug
-        System.out.println("reachingNormalPathRunnable");
+//        // TODO remove debug
+//        System.out.println("reachingNormalPathRunnable");
         ExtendedPath path = this.getPathToPos_Async_ReachingNormal(pos);
-        callback.onPathReady(path);
+        if (callback != null) {
+            callback.onPathReady(path);
+        }
     }
 }

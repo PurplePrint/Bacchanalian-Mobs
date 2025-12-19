@@ -1,5 +1,6 @@
 package com.purplerupter.bacchanalianmobs.transport;
 
+import com.purplerupter.bacchanalianmobs.targetselection.ITargetAndReaching;
 import com.purplerupter.bacchanalianmobs.transport.config.TransportConfig;
 import com.purplerupter.bacchanalianmobs.transport.guardian.EntityAIRideBoat;
 import com.purplerupter.bacchanalianmobs.transport.parrot.EntityAIRideParrot;
@@ -26,9 +27,14 @@ public class TransportSpawnHandler {
 
     public static void processTransport(EntityLiving mob, TransportConfig config) {
         if (config.allowFlight) {
-            mob.tasks.addTask(1, new EntityAIRideParrot( // TODO priority
+//            mob.tasks.addTask(1, new EntityAIRideParrot( // TODO priority
+//                    mob, config.forceToFlight, config.flightSpeed
+//            ));
+            final EntityAIRideParrot aiRideParrot = new EntityAIRideParrot( // TODO priority
                     mob, config.forceToFlight, config.flightSpeed
-            ));
+            );
+            mob.tasks.addTask(1, aiRideParrot);
+            ((ITargetAndReaching) mob).linkReachingMethodToLauncher(aiRideParrot);
         }
 
         if (config.allowBoat) {

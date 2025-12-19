@@ -1104,7 +1104,7 @@ public class CURSED_DOGHSIT_NAVIGATOR extends PathNavigateGround {
                 return this.getActualPathToPos(blockpos.up());
             }
 
-            while (blockpos.getY() < this.worldImitation.getHeight() && this.worldImitation.getBlockState(blockpos).getMaterial() == Material.AIR)
+            while (blockpos.getY() < this.worldImitation.getHeight_Actual() && this.worldImitation.getBlockState(blockpos).getMaterial() == Material.AIR)
             {
                 blockpos = blockpos.up();
             }
@@ -1121,7 +1121,7 @@ public class CURSED_DOGHSIT_NAVIGATOR extends PathNavigateGround {
         {
             BlockPos blockpos1;
 
-            for (blockpos1 = pos.up(); blockpos1.getY() < this.worldImitation.getHeight() && this.worldImitation.getBlockState(blockpos1).getMaterial().isSolid(); blockpos1 = blockpos1.up())
+            for (blockpos1 = pos.up(); blockpos1.getY() < this.worldImitation.getHeight_Actual() && this.worldImitation.getBlockState(blockpos1).getMaterial().isSolid(); blockpos1 = blockpos1.up())
             { ; }
 
 //            return super.getPathToPos(blockpos1); // TODO не тот 'super.'
@@ -1211,7 +1211,7 @@ public class CURSED_DOGHSIT_NAVIGATOR extends PathNavigateGround {
 //            final ChunkCache chunkcache = new ChunkCache(this.world, blockpos.add(-i, -i, -i), blockpos.add(i, i, i), 0);
             final IBlockAccess access = this.worldImitation;
 //            final Path path = this.getActualPathFinder().findPath(access, this.entity, getTargetPos(), f);
-            final ExtendedPath path = this.getActualPathFinder().findPath_Actual(access, this.entityData, getTargetPos(), f);
+            final ExtendedPath path = this.getActualPathFinder().findPath_Actual(access, this.entityData, getTargetPos(), f, null);
 
 //            this.world.profiler.endSection();
             return path;

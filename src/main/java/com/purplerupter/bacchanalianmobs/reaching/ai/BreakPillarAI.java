@@ -7,6 +7,9 @@ import com.purplerupter.bacchanalianmobs.etc.datastorage.CustomMobPillarBreaking
 import com.purplerupter.bacchanalianmobs.aaalib.debug.Crash;
 import com.purplerupter.bacchanalianmobs.reaching.check.PlayerPillarCheck;
 import com.purplerupter.bacchanalianmobs.reaching.entity.EntityControlledFalling;
+import com.purplerupter.bacchanalianmobs.reaching.main.EnumReachTargetAI;
+import com.purplerupter.bacchanalianmobs.reaching.main.IReachingMethod;
+import com.purplerupter.bacchanalianmobs.targetselection.ITargetAndReaching;
 import net.minecraft.block.BlockFalling;
 import net.minecraft.block.BlockLiquid;
 import net.minecraft.block.state.IBlockState;
@@ -37,7 +40,7 @@ import java.util.Set;
 import static com.purplerupter.bacchanalianmobs.BacchanalianMobs.debug;
 import static com.purplerupter.bacchanalianmobs.breakblocks.util.BlockHardness.getBlockHardness;
 
-public class BreakPillarAI extends EntityAIBase {
+public class BreakPillarAI extends EntityAIBase implements IReachingMethod {
 
     public static final int TASK_PRIORITY = 0;
 
@@ -86,12 +89,19 @@ public class BreakPillarAI extends EntityAIBase {
     }
 
     public static void startPillarBreaking(final EntityLiving mob, final Set<BlockPos> blocksInPillarStructure) {
-        for (final EntityAITasks.EntityAITaskEntry taskEntry : mob.tasks.taskEntries) {
-            if (taskEntry.action instanceof BreakPillarAI) {
-                ((BreakPillarAI) taskEntry.action).startPillarBreaking(blocksInPillarStructure);
-                break;
+        mob.getServer().addScheduledTask(() -> {
+
+            if (!((ITargetAndReaching) mob).getReachingLauncher().isReachingAllowed()) {
+                return;
             }
-        }
+            for (final EntityAITasks.EntityAITaskEntry taskEntry : mob.tasks.taskEntries) {
+                if (taskEntry.action instanceof BreakPillarAI) {
+                    ((BreakPillarAI) taskEntry.action).startPillarBreaking(blocksInPillarStructure);
+                    break;
+                }
+            }
+
+        });
     }
 
 //    // TODO remove debug
@@ -739,7 +749,18 @@ public class BreakPillarAI extends EntityAIBase {
     }
 
     private void resetAdvancedReachingTaskState() {
-        this.reachingAI.resetUnreachableTargetFlag();
+        // TODO
+//        this.reachingAI.resetUnreachableTargetFlag();
     }
 
+    @Override
+    public EnumReachTargetAI getVariant() {
+        return EnumReachTargetAI.PILLAR_BREAKER;
+    }
+
+    @Override
+    public void stopAdvancedReaching() {
+        this.startTaskFlag = false;
+        this.reset();
+    }
 }

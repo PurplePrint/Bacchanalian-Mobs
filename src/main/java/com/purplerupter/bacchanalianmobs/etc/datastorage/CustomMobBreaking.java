@@ -13,16 +13,18 @@ public class CustomMobBreaking {
     public final float stoneDiggingSpeedMult;
     public final float stoneDiggingSpeedMultNoTool;
 
-    public final boolean breakTileEntities = true; // TODO from config
+    public final boolean breakTileEntities;
 
     public final boolean turretDestroying;
     public final boolean toolForTurret;
     public final float turretBreakingSpeed;
     public final boolean useTurretHardness;
 
-    public CustomMobBreaking(boolean breakSoftBlocks, boolean toolForSoft, float softDiggingSpeedMult, float softDiggingSpeedMultNoTool,
-                             boolean breakStoneBlocks, boolean toolForStone, float stoneDiggingSpeedMult, float stoneDiggingSpeedMultNoTool,
-                             boolean turretDestroying, boolean toolForTurret, float turretBreakingSpeed, boolean useTurretHardness
+    public CustomMobBreaking(
+            boolean breakSoftBlocks, boolean toolForSoft, float softDiggingSpeedMult, float softDiggingSpeedMultNoTool,
+            boolean breakStoneBlocks, boolean toolForStone, float stoneDiggingSpeedMult, float stoneDiggingSpeedMultNoTool,
+            boolean turretDestroying, boolean toolForTurret, float turretBreakingSpeed, boolean useTurretHardness,
+            boolean breakTileEntities
     ) {
         this.breakSoftBlocks = breakSoftBlocks;
         this.toolForSoft = toolForSoft;
@@ -38,6 +40,8 @@ public class CustomMobBreaking {
         this.toolForTurret = toolForTurret;
         this.turretBreakingSpeed = turretBreakingSpeed;
         this.useTurretHardness = useTurretHardness;
+
+        this.breakTileEntities = breakTileEntities;
     }
 
     public static CustomMobBreaking readFromNBT(NBTTagCompound tag) {
@@ -59,10 +63,13 @@ public class CustomMobBreaking {
             final float turretBreakingSpeed = tag.getFloat("turretDestroyingSpeed");
             final boolean useTurretHardness = tag.getBoolean("useTurretBlockHardness");
 
+            final boolean breakTileEntities = tag.getBoolean("breakTileEntities");
+
             breaking = new CustomMobBreaking(
                     breakSoftBlocks, toolForSoft, softDiggingSpeedMult, softDiggingSpeedMultNoTool,
                     breakStoneBlocks, toolForStone, stoneDiggingSpeedMult, stoneDiggingSpeedMultNoTool,
-                    turretDestroying, toolForTurret, turretBreakingSpeed, useTurretHardness
+                    turretDestroying, toolForTurret, turretBreakingSpeed, useTurretHardness,
+                    breakTileEntities
             );
 
         } catch (Exception e) {
@@ -89,6 +96,8 @@ public class CustomMobBreaking {
         boolean toolForTurret = alpha.toolForTurret;
         float turretBreakingSpeed = alpha.turretBreakingSpeed;
         boolean useTurretHardness = alpha.useTurretHardness;
+
+        boolean breakTileEntities = alpha.breakTileEntities;
 
         // TODO стоит ли переопределять разрешения???
         if (!alpha.breakSoftBlocks && beta.breakSoftBlocks) {
@@ -118,10 +127,15 @@ public class CustomMobBreaking {
             turretBreakingSpeed = beta.turretBreakingSpeed;
         }
 
+        if (!alpha.breakTileEntities && beta.breakTileEntities) {
+            breakTileEntities = true;
+        }
+
         finalBreaking = new CustomMobBreaking(
                 breakSoftBlocks, toolForSoft, softDiggingSpeedMult, softDiggingSpeedMultNoTool,
                 breakStoneBlocks, toolForStone, stoneDiggingSpeedMult, stoneDiggingSpeedMultNoTool,
-                turretDestroying, toolForTurret, turretBreakingSpeed, useTurretHardness
+                turretDestroying, toolForTurret, turretBreakingSpeed, useTurretHardness,
+                breakTileEntities
         );
         return finalBreaking;
     }

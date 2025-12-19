@@ -11,6 +11,7 @@ import com.purplerupter.bacchanalianmobs.targetselection.ITargetAndReaching;
 import com.purplerupter.bacchanalianmobs.transport.config.TransportConfig;
 import com.purplerupter.bacchanalianmobs.reaching.ai.AdvancedReachingAI;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.entity.EntityLiving;
 
 import javax.annotation.Nullable;
@@ -22,8 +23,15 @@ public class AdvancedTargetReachingMain {
 
 //    public static final Map<Integer, EnumReachTargetAI> REACH_AI_PRIORITIES = new HashMap<>(); // smaller number = more important
     public static final Int2ObjectOpenHashMap<EnumReachTargetAI> REACH_AI_PRIORITIES = new Int2ObjectOpenHashMap<>(); // smaller number = more important
+    private static final Object prioritiesMonitor = new Object();
     public static final int PRIORITY_MIN = 100;
     public static final int PRIORITY_MAX = 10_000;
+
+    public static IntSet getPrioritiesKeySet() {
+        synchronized (prioritiesMonitor) {
+            return REACH_AI_PRIORITIES.keySet();
+        }
+    }
 
 //    public static void setAdvancedReachingForMob(
     public static AdvancedReachingAI setAdvancedReachingForMob(
@@ -61,7 +69,7 @@ public class AdvancedTargetReachingMain {
 //        mob.tasks.addTask(AdvancedReachingAI.TASK_PRIORITY, new AdvancedReachingAI(
         // TODO временно. Возможно, есть более подходящее место, чтобы разместить этот код
 //        mob.tasks.addTask(0, reachingAI);
-        mob.tasks.addTask(AdvancedReachingAI.TASK_PRIORITY, reachingAI);
+        mob.tasks.addTask(reachingAI.getTaskPriority(), reachingAI);
 
         ((ITargetAndReaching) mob).setReachingLauncher(reachingAI);
 
@@ -115,9 +123,12 @@ public class AdvancedTargetReachingMain {
     private static void setPillarBreakingAI(
             final EntityLiving mob, final CustomMobPillarBreaking pillarBreaking, final AdvancedReachingAI reachingAI
     ) {
-        mob.tasks.addTask(BreakPillarAI.TASK_PRIORITY, new BreakPillarAI(
-                mob, pillarBreaking, reachingAI
-        ));
+        // TODO test
+        if (false) {
+            mob.tasks.addTask(BreakPillarAI.TASK_PRIORITY, new BreakPillarAI(
+                    mob, pillarBreaking, reachingAI
+            ));
+        }
     }
 
     public static boolean isShortLeapAvailable(final @Nullable CustomMobFeatures features, final EntityLiving entity) {

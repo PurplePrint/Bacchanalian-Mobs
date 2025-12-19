@@ -2,6 +2,9 @@ package com.purplerupter.bacchanalianmobs.transport.parrot;
 
 import com.purplerupter.bacchanalianmobs.etc.CommonConfig;
 import com.purplerupter.bacchanalianmobs.aaalib.debug.Crash;
+import com.purplerupter.bacchanalianmobs.reaching.main.EnumReachTargetAI;
+import com.purplerupter.bacchanalianmobs.reaching.main.IReachingMethod;
+import com.purplerupter.bacchanalianmobs.targetselection.ITargetAndReaching;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.EntityAITasks;
@@ -13,7 +16,7 @@ import javax.annotation.Nullable;
 import static com.purplerupter.bacchanalianmobs.BacchanalianMobs.debug;
 
 // Эта ИИ задача вызывает транспортного попугая (кастомный entity, наследуемый от ванильного попугая)
-public class EntityAIRideParrot extends EntityAIBase {
+public class EntityAIRideParrot extends EntityAIBase implements IReachingMethod {
 
     private final EntityLiving mob;
     private @Nullable EntityTransportParrot transportParrot;
@@ -78,17 +81,21 @@ public class EntityAIRideParrot extends EntityAIBase {
     }
 
     private static void changeTaskState(final EntityLiving mob, final boolean state) {
-        for (final EntityAITasks.EntityAITaskEntry entry : mob.tasks.taskEntries) {
-            if (entry.action instanceof EntityAIRideParrot) {
-                ((EntityAIRideParrot) entry.action).state = state;
+        mob.getServer().addScheduledTask(() -> {
+
+            if (!((ITargetAndReaching) mob).getReachingLauncher().isReachingAllowed()) {
                 return;
             }
-        }
+            for (final EntityAITasks.EntityAITaskEntry entry : mob.tasks.taskEntries) {
+                if (entry.action instanceof EntityAIRideParrot) {
+                    ((EntityAIRideParrot) entry.action).state = state;
+                    return;
+                }
+            }
+            if (debug) { System.err.println("Unable to change " + EntityAIRideParrot.class.getSimpleName() + " task state!"); }
+            Crash.crashGameIfAllowed();
 
-        if (debug) { System.err.println("Unable to change " + EntityAIRideParrot.class.getSimpleName() + " task state!"); }
-        if (CommonConfig.debugCrashGame) {
-            Crash.crashGame();
-        }
+        });
     }
 
     @Override
@@ -119,6 +126,17 @@ public class EntityAIRideParrot extends EntityAIBase {
 
     @Override
     public void resetTask() {
+        this.cancel = true;
+    }
+
+    @Override
+    public EnumReachTargetAI getVariant() {
+        return EnumReachTargetAI.TRANSPORT_FLIGHT;
+    }
+
+    @Override
+    public void stopAdvancedReaching() {
+        // TODO Верный код? (Сомневаюсь, что вся эта ИИ задача правильная...)
         this.cancel = true;
     }
 

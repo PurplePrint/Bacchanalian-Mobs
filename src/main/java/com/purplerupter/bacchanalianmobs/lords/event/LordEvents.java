@@ -266,6 +266,9 @@ public class LordEvents {
                         for (final String nbtKey : tag.getKeySet()) {
                             final EntityKeyLong keyLong = EntityKeyLong.getKeyFromString(tag.getString(nbtKey));
                             final Entity minion = EntityKeyLong.getEntityFromKey(keyLong, event.getEntity().getServer());
+                            if (minion == null) {
+                                continue;
+                            }
                             minion.attackEntityFrom(DamageSource.OUT_OF_WORLD, Integer.MAX_VALUE);
 //                            for (EntityPlayer player : event.getEntity().world.playerEntities) {
 //                                player.sendMessage(new TextComponentString("Minion " + minion + " with HP: " + ((EntityLiving) minion).getHealth()));

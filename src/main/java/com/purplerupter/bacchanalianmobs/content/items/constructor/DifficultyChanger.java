@@ -1,6 +1,6 @@
 package com.purplerupter.bacchanalianmobs.content.items.constructor;
 
-public abstract class DifficultyChanger extends BacchanalianItem {
+public abstract class DifficultyChanger extends BacchanalianItemTemplate {
     public DifficultyChanger(String registryName) {
         super(registryName);
     }

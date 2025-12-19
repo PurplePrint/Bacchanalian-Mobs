@@ -1,6 +1,9 @@
 package com.purplerupter.bacchanalianmobs.pillaring.ai;
 
 import com.purplerupter.bacchanalianmobs.aiutils.target.LawfulTarget;
+import com.purplerupter.bacchanalianmobs.reaching.main.EnumReachTargetAI;
+import com.purplerupter.bacchanalianmobs.reaching.main.IReachingMethod;
+import com.purplerupter.bacchanalianmobs.targetselection.ITargetAndReaching;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
@@ -16,7 +19,7 @@ import net.minecraft.util.math.MathHelper;
 
 import static com.purplerupter.bacchanalianmobs.BacchanalianMobs.debug;
 
-public class Pillaring extends EntityAIBase {
+public class Pillaring extends EntityAIBase implements IReachingMethod {
 
 //    public static final int TASK_PRIORITY = 3;
     public static final int TASK_PRIORITY = 1;
@@ -200,13 +203,20 @@ public class Pillaring extends EntityAIBase {
     }
 
     public static void enablePillaring(final EntityLiving builder) {
-        if (debug) { System.out.println("Pillaring enabled for mob " + builder); }
-        for (final EntityAITasks.EntityAITaskEntry entry : builder.tasks.taskEntries) {
-            if (entry.action instanceof Pillaring) {
-                ((Pillaring) entry.action).enablePillaring();
-                break;
+        builder.getServer().addScheduledTask(() -> {
+
+            if (!((ITargetAndReaching) builder).getReachingLauncher().isReachingAllowed()) {
+                return;
             }
-        }
+            if (debug) { System.out.println("Pillaring enabled for mob " + builder); }
+            for (final EntityAITasks.EntityAITaskEntry entry : builder.tasks.taskEntries) {
+                if (entry.action instanceof Pillaring) {
+                    ((Pillaring) entry.action).enablePillaring();
+                    break;
+                }
+            }
+
+        });
     }
 
     public void enablePillaring() {
@@ -227,5 +237,15 @@ public class Pillaring extends EntityAIBase {
 //        Pillaring.updateBlock = false;
 //        Pillaring.pillarBlock = Blocks.COBBLESTONE.getDefaultState();
         placeSurface = new EnumFacing[] { EnumFacing.DOWN, EnumFacing.NORTH, EnumFacing.EAST, EnumFacing.SOUTH, EnumFacing.WEST };
+    }
+
+    @Override
+    public EnumReachTargetAI getVariant() {
+        return EnumReachTargetAI.PILLARING;
+    }
+
+    @Override
+    public void stopAdvancedReaching() {
+        this.pillaringEnabled = false;
     }
 }

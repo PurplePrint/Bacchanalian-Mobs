@@ -13,6 +13,7 @@
     "Required tool for turret destroying": true,
     "Turret blocks break speed": 40,
     "Use turret block hardness": true,
+    "Break tile entities": true,
     "Conditions": {
       "Group1": {
         "Dimensions": "ALL",
@@ -34,6 +35,7 @@
     "Required tool for stone blocks": false,
     "Stone blocks break speed multiplier": 200,
     "Stone blocks break speed multiplier (without tool)": 80,
+    "Break tile entities": true,
     "Conditions": {
       "Group1": {
         "Dimensions": [0]

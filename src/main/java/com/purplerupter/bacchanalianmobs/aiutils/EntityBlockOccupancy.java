@@ -1,5 +1,7 @@
 package com.purplerupter.bacchanalianmobs.aiutils;
 
+import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityDataProvider;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
@@ -69,5 +71,95 @@ public class EntityBlockOccupancy {
         }
 
         return new ArrayList<>(occupiedBlocks);
+    }
+
+
+    public static IntOpenHashSet getEntityOccupiedBlocks_X(EntityDataProvider entity) {
+        return getEntityOccupiedBlocks(entity.getHitBox(), MODE_X);
+    }
+
+    public static IntOpenHashSet getEntityOccupiedBlocks_Y(EntityDataProvider entity) {
+        return getEntityOccupiedBlocks(entity.getHitBox(), MODE_Y);
+    }
+
+    public static IntOpenHashSet getEntityOccupiedBlocks_Z(EntityDataProvider entity) {
+        return getEntityOccupiedBlocks(entity.getHitBox(), MODE_Z);
+    }
+
+    public static final byte MODE_X = 1;
+    public static final byte MODE_Y = 2;
+    public static final byte MODE_Z = 3;
+
+//    public static final double inaccuracy = 1e-6;
+//    public static final double threshold = 3e-3; // 0.003
+    public static final double threshold = 0.02;
+
+    private static IntOpenHashSet getEntityOccupiedBlocks(AxisAlignedBB hitbox, byte mode) {
+        IntOpenHashSet set = new IntOpenHashSet();
+        double minD;
+        double maxD;
+
+        switch (mode) {
+            default: // Shut up, compiler
+            case MODE_X:
+                minD = hitbox.minX;
+                maxD = hitbox.maxX;
+                break;
+            case MODE_Y:
+                minD = hitbox.minY;
+                maxD = hitbox.maxY;
+                break;
+            case MODE_Z:
+                minD = hitbox.minZ;
+                maxD = hitbox.maxZ;
+                break;
+        }
+
+        /*
+        ChatGPT советует брать с небольшим запасом, но на практике это приводит к тому что
+        хитбокс моба занимает блок, на котором моб стоит, что как бы нелогично
+         */
+        if (false) {
+            minD -= threshold;
+            maxD += threshold;
+        }
+
+        int minI = (int) Math.floor(minD);
+        int maxI = (int) Math.ceil(maxD);
+        for (int i = minI; i <= maxI; i++) {
+            set.add(i);
+        }
+        return set;
+    }
+
+
+//    /**
+//     * @param direction is +1 or -1
+//     */
+//    public static IntOpenHashSet getAllBlocksWithinSize(int sizeBySide, int shift, byte direction) {
+//        IntOpenHashSet set = new IntOpenHashSet();
+//
+//        int end = shift + direction * sizeBySide;
+//        for (int i = shift; i != end; i += direction) {
+//            set.add(i);
+//        }
+//
+//        return set;
+//    }
+
+    public static IntOpenHashSet getAllBlocksWithinHitbox(double min, double max, int shift) {
+        IntOpenHashSet set = new IntOpenHashSet();
+
+        int blockMin = ((int) Math.floor(min + threshold)) + shift;
+//        int blockMax = ((int) Math.ceil(max)) + shift;
+        int blockMax = ((int) Math.floor(max - threshold)) + shift;
+        for (int i = blockMin; i <= blockMax; i++) {
+            set.add(i);
+        }
+
+//        // TODO remove debug
+//        System.out.println("Pos: " + shift + " || Min: " + min + ", Max: " + max + " || Size: " + set.size());
+
+        return set;
     }
 }

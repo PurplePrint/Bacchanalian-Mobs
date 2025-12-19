@@ -1,6 +1,6 @@
 package com.purplerupter.bacchanalianmobs.aiutils;
 
-import com.purplerupter.bacchanalianmobs.aiutils.passability.FreeSpaceChecker;
+import com.purplerupter.bacchanalianmobs.aiutils.passability.ComplexFreeSpaceChecker;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
@@ -16,7 +16,7 @@ public class BlockAboveAbyss {
         short abyssCounter = 0;
         for (short i = 1; i <= abyssSize; i++) {
             BlockPos newPos = blockPos.down(i);
-            if (FreeSpaceChecker.isAbyssBlock(world, newPos, world.getBlockState(newPos), false, true, true)) {
+            if (ComplexFreeSpaceChecker.isEmptyBlock(world, newPos, world.getBlockState(newPos), false, true, true)) {
                 abyssCounter += 1;
             }
 

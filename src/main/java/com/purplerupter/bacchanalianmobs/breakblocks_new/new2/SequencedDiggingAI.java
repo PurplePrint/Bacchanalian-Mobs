@@ -82,9 +82,10 @@ public class SequencedDiggingAI extends SequencedEntityAIReaching {
 
     @Override
     public boolean shouldExecuteCustom() {
-        if (!this.reachingLauncher.isUnreachable()) {
-            return false;
-        }
+        // TODO
+//        if (!this.reachingLauncher.isUnreachable()) {
+//            return false;
+//        }
 
         if (!super.defaultShouldExecute()) {
             return false;

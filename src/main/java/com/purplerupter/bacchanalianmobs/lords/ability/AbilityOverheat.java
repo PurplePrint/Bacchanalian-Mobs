@@ -29,6 +29,8 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import java.util.Arrays;
 import java.util.List;
 
+import static com.purplerupter.bacchanalianmobs.lords.ability.utils.overheat.MagmaCubeNameI18n.getMagmaCubeName;
+
 public class AbilityOverheat extends AbilityBase {
 
     public static final List<DamageSource> IMMUNE_DAMAGE_SOURCES = Arrays.asList(
@@ -220,6 +222,9 @@ public class AbilityOverheat extends AbilityBase {
         }
 
         Entity projectile = event.getSource().getImmediateSource();
+        if (projectile == null) {
+            return;
+        }
 
 //        double victimX = event.getEntity().posX;
 //        double victimY = event.getEntity().posY;
@@ -231,6 +236,10 @@ public class AbilityOverheat extends AbilityBase {
 
         EntityMagmaCube convertedMagmaCube = new EntityMagmaCube(this.entity.world);
         convertedMagmaCube.setPosition(projectile.posX, projectile.posY, projectile.posZ);
+        convertedMagmaCube.setCustomNameTag(
+                getMagmaCubeName() + " " +
+                convertedMagmaCube.getName()
+        );
 
         // Рассчитываем угол поворота
         double deltaX = event.getEntity().posX - projectile.posX;

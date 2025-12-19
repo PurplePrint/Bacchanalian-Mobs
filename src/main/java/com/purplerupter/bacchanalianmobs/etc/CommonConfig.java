@@ -101,7 +101,7 @@ public class CommonConfig {
             enableEquipmentModule = config.getBoolean("Enable the Equipment module", Configuration.CATEGORY_GENERAL, true,
                     "The Equipment module allows mobs to spawn with equipment (armor, weapon, tools, etc).");
             enableBreakBlocksModule = config.getBoolean("Enable the Break Blocks module", Configuration.CATEGORY_GENERAL, true,
-                    "[WIP, not working!] The Break Blocks module allows mobs to break blocks to reach their target");
+                    "The Break Blocks module allows mobs to break blocks to reach their target");
             enablePillaringModule = config.getBoolean("Enable the Pillaring module", Configuration.CATEGORY_GENERAL, false,
                     "[WIP, not working!] module allows mobs to pillar up to reach their target");
             enablePillarBreakingModule = config.getBoolean("Enable the Pillar Breaking module", Configuration.CATEGORY_GENERAL, true,

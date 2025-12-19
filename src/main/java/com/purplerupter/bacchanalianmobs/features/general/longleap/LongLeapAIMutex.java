@@ -1,5 +1,6 @@
 package com.purplerupter.bacchanalianmobs.features.general.longleap;
 
+import com.purplerupter.bacchanalianmobs.reaching.main.EnumReachTargetAI;
 import net.minecraft.entity.EntityLiving;
 
 public class LongLeapAIMutex extends LongLeapAI {
@@ -12,5 +13,10 @@ public class LongLeapAIMutex extends LongLeapAI {
             final short timeToFocus, final short sightAngleToFocus, final short torsoAngleToFocus
     ) {
         super(entity, LEAP_MUTEX_BITS, minDistanceToLeap, flightTime, timeToFocus, sightAngleToFocus, torsoAngleToFocus);
+    }
+
+    @Override
+    public EnumReachTargetAI getVariant() {
+        return EnumReachTargetAI.JUMP_OVER_PIT;
     }
 }

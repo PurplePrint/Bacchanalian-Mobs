@@ -10,7 +10,57 @@ import javax.annotation.Nullable;
 
 public class ExtendedPath extends Path {
 
+    /*
+    Индекс, выбранный как текущий при последнем недавнем срезании пути.
+     */
+    private volatile int pathIndexWhenShorted = Integer.MIN_VALUE;
+
+    public void shortenPath() {
+//        this.pathIndexWhenShorted = true;
+        this.pathIndexWhenShorted = this.getCurrentPathIndex();
+    }
+
+//    private static final int pathIndexDifferenceToNotShorted = 3; // TODO from config?
+    private static final int pathIndexDifferenceToNotShorted = 2; // TODO from config?
+
+    public boolean isShorted() {
+//        // TODO test
+//        if (true) {
+//            return false;
+//        }
+
+//        return this.pathIndexWhenShorted > this.getCurrentPathIndex();
+        if (this.pathIndexWhenShorted == Integer.MIN_VALUE) {
+//            // TODO remove debug
+//            System.out.println("Not shorted yet");
+            return false;
+        }
+//        if (this.pathIndexWhenShorted == 0 && this.getCurrentPathIndex() == 0) {
+        if (this.pathIndexWhenShorted == 0 && this.getCurrentPathIndex() == 0 && this.getCurrentPathLength() > 1) {
+//            // TODO remove debug
+//            System.out.println("Both numbers are 0, and path length is more than 1");
+            return false;
+        }
+//        // TODO remove debug
+//        System.out.println("this.pathIndexWhenShorted: " + this.pathIndexWhenShorted
+//                + ", this.getCurrentPathIndex(): " + this.getCurrentPathIndex()
+//                + ", Result is: " + (this.pathIndexWhenShorted - this.getCurrentPathIndex() >= pathIndexDifferenceToNotShorted)
+//        );
+        /*
+        Если индекс, сохранённый при недавнем сокращении пути, превосходит текущий индекс - значит,
+        происходит попытка сократить уже сокращённый путь.
+        Если текущий индекс почти поравнялся с индексом, сохранённым при сокращении пути - значит,
+        пришло время сократить путь ещё раз.
+        Небольшой порог срабатывания для смягчения теоретически возможных проблем.
+         */
+        return (this.pathIndexWhenShorted - this.getCurrentPathIndex() >= pathIndexDifferenceToNotShorted);
+    }
+
     public static ExtendedPath from(final Path vanillaPath) {
+        if (vanillaPath == null) {
+            return null;
+        }
+
         final ExtendedPathPoint[] points = new ExtendedPathPoint[vanillaPath.points.length];
         int i = 0;
         for (final PathPoint vanillaPoint : vanillaPath.points) {
@@ -120,7 +170,7 @@ public class ExtendedPath extends Path {
     }
 
     @Override
-    public PathPoint getPathPointFromIndex(final int index) {
+    public ExtendedPathPoint getPathPointFromIndex(final int index) {
         return this.points[index];
     }
 
@@ -147,6 +197,12 @@ public class ExtendedPath extends Path {
 
     @Override
     public void setCurrentPathIndex(final int currentPathIndexIn) {
+//        // TODO remove debug
+//        System.out.println("Update path index from " + this.currentPathIndex + " to " + currentPathIndexIn);
+//        // TODO remove debug
+//        for (StackTraceElement element : Thread.currentThread().getStackTrace()) {
+//            System.out.println(element);
+//        }
         this.currentPathIndex = currentPathIndexIn;
     }
 
@@ -210,6 +266,17 @@ public class ExtendedPath extends Path {
                 lastPoint.z
         );
 
-        return distanceSq <= Square.square(permissibleDeviation);
+        return distanceSq <= Square.of(permissibleDeviation);
+    }
+
+
+    private Vec3d entityXYZOnStart;
+
+    public Vec3d getEntityXYZOnStart() {
+        return this.entityXYZOnStart;
+    }
+
+    public void setEntityStartXYZ(Vec3d entityXYZOnStart) {
+        this.entityXYZOnStart = entityXYZOnStart;
     }
 }

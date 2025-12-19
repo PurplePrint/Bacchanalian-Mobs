@@ -8,6 +8,6 @@ public class DebugItemLord extends ItemBook {
         this.setRegistryName("debug_item_lord");
         this.setTranslationKey(this.getRegistryName().toString());
         this.setMaxStackSize(1);
-        this.setCreativeTab(BacchanalianMobs.TAB);
+        this.setCreativeTab(BacchanalianMobs.CREATIVE_TAB);
     }
 }

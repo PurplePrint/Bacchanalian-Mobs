@@ -5,15 +5,18 @@ import com.purplerupter.bacchanalianmobs.aaa.DebugPathVisualisation;
 import com.purplerupter.bacchanalianmobs.aaalib.event.WorldLoadEventHandler;
 import com.purplerupter.bacchanalianmobs.etc.CommonConfig;
 import com.purplerupter.bacchanalianmobs.etc.utils.object.EntityKey;
+import com.purplerupter.bacchanalianmobs.innovationai.pathfinding.navdata.newimpl.tick.NavDataOnWorldTick;
 import com.purplerupter.bacchanalianmobs.lords.LordsMain;
 import com.purplerupter.bacchanalianmobs.lords.ability.utils.sapper.EntityTNTNonDestructive;
 import com.purplerupter.bacchanalianmobs.lords.config.LordsConfigHandler_NEW;
+import com.purplerupter.bacchanalianmobs.pathfinding.ICustomNavigator;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongCollection;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityArmorStand;
+import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.math.AxisAlignedBB;
@@ -173,9 +176,34 @@ public class WorldTick {
         short dimension = (short) world.provider.getDimension();
 
 
-        // TODO temporary
+//        // TODO remove debug
+//        if (event.world.getTotalWorldTime() % 20 == 0) {
+//            for (Entity entity : event.world.getLoadedEntityList()) {
+//                if (entity instanceof IMob) {
+//                    System.out.println("Entity: " + entity
+//                            + " || Navigator: " + ((EntityLiving) entity).getNavigator()
+//                            + " || PathFinder: " + ((EntityLiving) entity).getNavigator().pathFinder
+//                            + " || NodeProcessor: " + ((EntityLiving) entity).getNavigator().nodeProcessor
+//
+//                            + (((EntityLiving) entity).getNavigator() instanceof ICustomNavigator
+//                            ? "Digging: " + ((ICustomNavigator) ((EntityLiving) entity).getNavigator()).isDigging() : "")
+//
+//                            + (((EntityLiving) entity).getNavigator() instanceof ICustomNavigator
+//                            ? "Async: " + ((ICustomNavigator) ((EntityLiving) entity).getNavigator()).isAsync() : "")
+//                    );
+//                }
+//            }
+//        }
+
+
+//        // TODO temporary
+//        if (event.phase == TickEvent.Phase.END) {
+//            DebugPathVisualisation.worldTick(event.world);
+//        }
+
+
         if (event.phase == TickEvent.Phase.END) {
-            DebugPathVisualisation.worldTick(event.world);
+            NavDataOnWorldTick.onTick(world);
         }
 
 

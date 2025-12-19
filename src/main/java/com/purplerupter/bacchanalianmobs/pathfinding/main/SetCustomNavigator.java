@@ -1,15 +1,15 @@
 package com.purplerupter.bacchanalianmobs.pathfinding.main;
 
-import com.purplerupter.bacchanalianmobs.aaa.NewWalkNodeProcessor;
 import com.purplerupter.bacchanalianmobs.aaalib.debug.Crash;
+import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityLivingDataProvider;
+import com.purplerupter.bacchanalianmobs.aaalib.provider.world.WorldDataProvider;
 import com.purplerupter.bacchanalianmobs.etc.datastorage.CustomMobBreaking;
+import com.purplerupter.bacchanalianmobs.innovationai.pathfinding.prototype.PrototypeNavigator;
 import com.purplerupter.bacchanalianmobs.pathfinding.newattempt.PurpleNavigateClimber;
-import com.purplerupter.bacchanalianmobs.pathfinding.newattempt.PurpleNavigateGround;
+import com.purplerupter.bacchanalianmobs.pathfinding.v3.NavigateGroundV3;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
-import net.minecraft.pathfinding.PathFinder;
-import net.minecraft.pathfinding.PathNavigateClimber;
-import net.minecraft.pathfinding.PathNavigateGround;
+import net.minecraft.pathfinding.*;
 
 import javax.annotation.Nullable;
 
@@ -58,15 +58,41 @@ public class SetCustomNavigator {
     }
 
     public static void setCustomNavigator(final EntityLiving mob, final boolean asyncMode, final @Nullable CustomMobBreaking breaking) {
-        final Class<?> navClass = mob.getNavigator().getClass();
+        final Class<? extends PathNavigate> navClass = mob.getNavigator().getClass();
+
+        if (PrototypeNavigator.class.isAssignableFrom(navClass)) {
+            /*
+            Кастомный навигатор уже назначен
+             */
+            return;
+        }
+
+        String navTag = "NAVIGATOR"; // TODO from constant
+
+        // TODO temporary
+        if (true) {
+            mob.navigator = new PrototypeNavigator(
+                    EntityLivingDataProvider.getProvider(mob),
+                    WorldDataProvider.getProvider(mob.world),
+                    navClass,
+                    mob.getEntityData().hasKey(navTag)
+                            ? mob.getEntityData().getCompoundTag(navTag)
+                            : null
+            );
+            return;
+        }
 
         if (navClass == PathNavigateGround.class) {
 
-            mob.navigator = PurpleNavigateGround.createNewNavigator(mob, mob.world, breaking, asyncMode);
+//            mob.navigator = PurpleNavigateGround.createNewNavigator(mob, mob.world, breaking, asyncMode);
+            mob.navigator = NavigateGroundV3.createNewNavigator(mob, mob.world, breaking, asyncMode);
 
         } else if (navClass == PathNavigateClimber.class) {
 
             mob.navigator = PurpleNavigateClimber.createNewNavigator(mob, mob.world, breaking, asyncMode);
+
+        } else if (navClass == PathNavigateSwimmer.class || navClass == PathNavigateFlying.class) {
+            return;
 
         } else {
             // TODO remove debug

@@ -14,6 +14,7 @@ import java.util.Random;
 
 import static com.purplerupter.bacchanalianmobs.BacchanalianMobs.debug;
 
+// TODO переименовать и перенести в другой пакет (а надо ли?)
 public class BlockPosFinderUtils {
 
     public static boolean isValidSpotForFire(World world, BlockPos pos) {

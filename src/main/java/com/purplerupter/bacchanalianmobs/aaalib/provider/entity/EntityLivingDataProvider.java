@@ -30,4 +30,6 @@ public interface EntityLivingDataProvider extends EntityLivingBaseDataProvider {
     boolean hasATask(final Class<? extends EntityAIBase> aiClass);
 
     EntityLiving getActualEntity();
+
+    EntityLivingBaseDataProvider getAttackTarget();
 }

@@ -8,6 +8,7 @@ import com.purplerupter.bacchanalianmobs.etc.utils.srp.GetEvolutionPhase;
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.Biome;
 
@@ -131,6 +132,10 @@ public interface EntityDataProvider {
 
     default int getPosZ() {
         return (int) this.getPosZExact();
+    }
+
+    default Vec3d getEntityPosition() {
+        return new Vec3d(this.getPosXExact(), this.getPosYExact(), this.getPosZExact());
     }
 
     default int getChunkCoordX() {

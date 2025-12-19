@@ -1,6 +1,7 @@
 package com.purplerupter.bacchanalianmobs.etc.events;
 
 import com.purplerupter.bacchanalianmobs.BacchanalianMobs;
+import com.purplerupter.bacchanalianmobs.aaa.DebugEntityAIAttackMelee;
 import com.purplerupter.bacchanalianmobs.aaa.DebugPathVisualisation;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.WorldCachedPlayersData;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.data.entity.CachedPlayerData;
@@ -9,6 +10,7 @@ import com.purplerupter.bacchanalianmobs.aaalib.debug.Crash;
 import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityLivingDataProvider;
 import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityPlayerDataProvider;
 import com.purplerupter.bacchanalianmobs.ai.RotateBodyAndHeadAI;
+import com.purplerupter.bacchanalianmobs.ai.TaskReseter;
 import com.purplerupter.bacchanalianmobs.breakblocks_new.InitBreakBlocks;
 import com.purplerupter.bacchanalianmobs.equipment.EquipmentConfigHandler;
 import com.purplerupter.bacchanalianmobs.etc.CommonConfig;
@@ -31,11 +33,11 @@ import com.purplerupter.bacchanalianmobs.reaching.ai.AdvancedReachingAI;
 import com.purplerupter.bacchanalianmobs.sight.NearbyBeaconEntityAI;
 import com.purplerupter.bacchanalianmobs.sight.main.SightTasksPriority;
 import com.purplerupter.bacchanalianmobs.transport.config.TransportConfig;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityList;
-import net.minecraft.entity.EntityLiving;
-import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.*;
+import net.minecraft.entity.ai.EntityAIAttackMelee;
 import net.minecraft.entity.ai.EntityAITasks;
+import net.minecraft.entity.monster.EntityCreeper;
+import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
@@ -104,6 +106,12 @@ public class EntityJoin {
         if (invalidEvent(event)) {
             return;
         }
+
+//        // TODO test
+//        if (!(event.getEntity() instanceof EntityCreeper)) {
+//            event.setCanceled(true);
+//            return;
+//        }
 
 
         /*
@@ -928,6 +936,12 @@ public class EntityJoin {
 //        }
 
 
+        /*
+        Общие изменения, не связанные с каким-то контентом, а скорее утилитарные
+         */
+        applyGenericChangesToMob(livingEntity);
+
+
         applyCustomDataToMob(livingEntity,
                 customMobLordFinal, customMobFeaturesFinal, transportConfigFinal, customMobEquipmentFinal,
                 customMobBreakingFinal, customMobPillaringFinal, customMobEffectsFinal, customMobHealthFinal,
@@ -942,6 +956,34 @@ public class EntityJoin {
         markEntityAsAlreadyProcessed(livingEntity);
     }
 
+    private static void applyGenericChangesToMob(final EntityLiving mob) {
+        /*
+        Утилита, чтобы выполнять 'resetTask()' в нужных ИИ задачах ровно на этапе сброса ИИ задач
+         */
+        mob.tasks.addTask(0, new TaskReseter(mob));
+
+        // TODO remove debug
+        // TODO test
+        if (false) {
+            if (mob instanceof EntityZombie) {
+                for (EntityAITasks.EntityAITaskEntry entry : mob.tasks.taskEntries) {
+                    if (entry.action instanceof EntityAIAttackMelee) {
+                        mob.tasks.removeTask(entry.action);
+                        mob.tasks.addTask(
+                                entry.priority,
+                                new DebugEntityAIAttackMelee(
+                                        (EntityCreature) mob,
+                                        1.0D,
+                                        false
+                                )
+                        );
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     private static void applyCustomDataToMob(
             final EntityLiving mob, final @Nullable CustomMobLord mobLord,
             final @Nullable CustomMobFeatures features,
@@ -951,39 +993,53 @@ public class EntityJoin {
             final float currentHP, // TODO нужно ли???
             final @Nullable CustomMobPillarBreaking pillarBreaking
     ) {
-        // Перед кастомным поиском пути
-        processPrioritiesForEntity(mob);
-
-        // Pathfinding stuff - n1 (перенесено из кода выше вниз)
-        setLadderClimbingAIIfAllowed(mob);
-
-        // Pathfinding stuff - n2 (перенесено из кода ниже наверх)
-        // Соблюсти очерёдность: учитывать конфиг BreakBlocks
-        applyNavigatorIfAllowed(mob, breaking);
-
-        final @Nullable AdvancedReachingAI reachingLauncher;
-//        if (CommonConfig.enableFeaturesModule) {
-        if (CommonConfig.enableReachingSystem) {
-            reachingLauncher = setAdvancedReachingForMob(mob,
-//                    customMobBreakingFinal, customMobPillaringFinal, transportConfigFinal, customMobFeaturesFinal.jumpOverPit, customMobPillarBreakingFinal
-                    features,
-                    breaking, pillaring, transportConfig,
-                    (features != null ? features.jumpOverPit : null), pillarBreaking
-
-            );
-
-        } else {
-            reachingLauncher = null;
+        if (true) {
+            // Перед кастомным поиском пути
+            processPrioritiesForEntity(mob);
         }
 
-        if (mobLord != null) {
-            if (debug) { System.out.println("Apply custom data: LORD"); }
-            applyLordDataToMob(
-                    mob,
-                    mobLord
-            );
+        if (true) {
+            // Pathfinding stuff - n1 (перенесено из кода выше вниз)
+            setLadderClimbingAIIfAllowed(mob);
+        }
 
-            // Этот код уже выполнен ранее
+        if (true) {
+            // TODO проблема с криперами - здесь?! Или нет? Тесты показывают что здесь.
+            // Pathfinding stuff - n2 (перенесено из кода ниже наверх)
+            // Соблюсти очерёдность: учитывать конфиг BreakBlocks
+            applyNavigatorIfAllowed(mob, breaking);
+        }
+
+//        // TODO test
+//        if (false) {
+//            return;
+//        }
+
+        final @Nullable AdvancedReachingAI reachingLauncher;
+        if (true) {
+            if (CommonConfig.enableReachingSystem) {
+                reachingLauncher = setAdvancedReachingForMob(mob,
+//                    customMobBreakingFinal, customMobPillaringFinal, transportConfigFinal, customMobFeaturesFinal.jumpOverPit, customMobPillarBreakingFinal
+                        features,
+                        breaking, pillaring, transportConfig,
+                        (features != null ? features.jumpOverPit : null), pillarBreaking
+
+                );
+
+            } else {
+                reachingLauncher = null;
+            }
+        }
+
+        if (true) {
+            if (mobLord != null) {
+                if (debug) { System.out.println("Apply custom data: LORD"); }
+                applyLordDataToMob(
+                        mob,
+                        mobLord
+                );
+
+                // Этот код уже выполнен ранее
 //            boolean hydraHost = false;
 ////            for (AbilityBase ability : LordEvents.abilitiesForLord.get( EntityKey.getKey(entity) )) {
 //            for (AbilityBase ability : mobLord.abilities) {
@@ -1002,121 +1058,127 @@ public class EntityJoin {
 //                }
 //            }
 
-            final EntityKeyLong keyLong = EntityKeyLong.getKeyFromEntity(mob);
-            List<EntityLiving> satellitesForThisOwner;
-            if (WAITING_MINIONS.containsKey(keyLong)) {
-                satellitesForThisOwner = WAITING_MINIONS.get(keyLong);
-                if (satellitesForThisOwner != null) {
-                    if (debug) { System.out.println("This is a Minions owner. Processing " + satellitesForThisOwner.size() + " satellites..."); }
-                    for (final EntityLiving satellite : satellitesForThisOwner) {
-                        processSatelliteMinion(satellite, mob);
+                final EntityKeyLong keyLong = EntityKeyLong.getKeyFromEntity(mob);
+                List<EntityLiving> satellitesForThisOwner;
+                if (WAITING_MINIONS.containsKey(keyLong)) {
+                    satellitesForThisOwner = WAITING_MINIONS.get(keyLong);
+                    if (satellitesForThisOwner != null) {
+                        if (debug) { System.out.println("This is a Minions owner. Processing " + satellitesForThisOwner.size() + " satellites..."); }
+                        for (final EntityLiving satellite : satellitesForThisOwner) {
+                            processSatelliteMinion(satellite, mob);
+                        }
+                    }
+                }
+                if (WAITING_HYDRA_CLONES.containsKey(keyLong)) {
+                    satellitesForThisOwner = WAITING_HYDRA_CLONES.get(keyLong);
+                    if (satellitesForThisOwner != null) {
+                        if (debug) { System.out.println("This is a Hydra host. Processing " + satellitesForThisOwner.size() + " satellites..."); }
+                        for (final EntityLiving satellite : satellitesForThisOwner) {
+                            processHydraClone(satellite, mob);
+                        }
                     }
                 }
             }
-            if (WAITING_HYDRA_CLONES.containsKey(keyLong)) {
-                satellitesForThisOwner = WAITING_HYDRA_CLONES.get(keyLong);
-                if (satellitesForThisOwner != null) {
-                    if (debug) { System.out.println("This is a Hydra host. Processing " + satellitesForThisOwner.size() + " satellites..."); }
-                    for (final EntityLiving satellite : satellitesForThisOwner) {
-                        processHydraClone(satellite, mob);
-                    }
+        }
+
+        if (true) {
+            if (features != null) {
+                if (debug) { System.out.println("Apply custom data: FEATURES"); }
+                applyFeaturesToMob(
+                        mob,
+                        features
+                );
+            }
+        }
+
+        if (true) {
+            if (transportConfig != null) {
+                if (debug) { System.out.println("Apply custom data: TRANSPORT"); }
+                processTransport(mob, transportConfig);
+            }
+        }
+
+        if (true) {
+            if (equipment != null) {
+                if (debug) { System.out.println("Apply custom data: EQUIPMENT"); }
+                if (equipment.mainHand != null && !equipment.mainHand.isEmpty()) {
+                    mob.setHeldItem(EnumHand.MAIN_HAND, equipment.mainHand);
+                }
+                if (equipment.offHand != null && !equipment.offHand.isEmpty()) {
+                    mob.setHeldItem(EnumHand.OFF_HAND, equipment.offHand);
+                }
+                if (equipment.helmet != null && !equipment.helmet.isEmpty()) {
+                    mob.setItemStackToSlot(EntityEquipmentSlot.HEAD, equipment.helmet);
+                }
+                if (equipment.chestplate != null && !equipment.chestplate.isEmpty()) {
+                    mob.setItemStackToSlot(EntityEquipmentSlot.CHEST, equipment.chestplate);
+                }
+                if (equipment.leggings != null && !equipment.leggings.isEmpty()) {
+                    mob.setItemStackToSlot(EntityEquipmentSlot.LEGS, equipment.leggings);
+                }
+                if (equipment.feet != null && !equipment.feet.isEmpty()) {
+                    mob.setItemStackToSlot(EntityEquipmentSlot.FEET, equipment.feet);
                 }
             }
         }
 
-        if (features != null) {
-            if (debug) { System.out.println("Apply custom data: FEATURES"); }
-            applyFeaturesToMob(
-                    mob,
-                    features
-            );
-        }
-
-        if (transportConfig != null) {
-            if (debug) { System.out.println("Apply custom data: TRANSPORT"); }
-            processTransport(mob, transportConfig);
-        }
-
-        if (equipment != null) {
-            if (debug) { System.out.println("Apply custom data: EQUIPMENT"); }
-            if (equipment.mainHand != null && !equipment.mainHand.isEmpty()) {
-                mob.setHeldItem(EnumHand.MAIN_HAND, equipment.mainHand);
-            }
-            if (equipment.offHand != null && !equipment.offHand.isEmpty()) {
-                mob.setHeldItem(EnumHand.OFF_HAND, equipment.offHand);
-            }
-            if (equipment.helmet != null && !equipment.helmet.isEmpty()) {
-                mob.setItemStackToSlot(EntityEquipmentSlot.HEAD, equipment.helmet);
-            }
-            if (equipment.chestplate != null && !equipment.chestplate.isEmpty()) {
-                mob.setItemStackToSlot(EntityEquipmentSlot.CHEST, equipment.chestplate);
-            }
-            if (equipment.leggings != null && !equipment.leggings.isEmpty()) {
-                mob.setItemStackToSlot(EntityEquipmentSlot.LEGS, equipment.leggings);
-            }
-            if (equipment.feet != null && !equipment.feet.isEmpty()) {
-                mob.setItemStackToSlot(EntityEquipmentSlot.FEET, equipment.feet);
+        if (true) {
+            if (breaking != null) {
+                if (debug) { System.out.println("Apply custom data: DIGGING AI"); }
+                InitBreakBlocks.initBreakBlocks(mob, breaking, reachingLauncher);
             }
         }
 
-//        if (breaking != null) {
-//        if (breaking != null && false) { // TODO временная заглушка
-//        if (breaking != null && reachingLauncher != null) {
-        if (breaking != null) {
-            if (debug) { System.out.println("Apply custom data: DIGGING AI"); }
-            // TODO digging
-////            mob.tasks.addTask(3, new Digging(
-//            mob.tasks.addTask(1, new Digging_OLD(
-//                    mob,
-//                    breaking
-//            ));
-
-            InitBreakBlocks.initBreakBlocks(mob, breaking, reachingLauncher);
-        }
-
-//        if (pillaring != null) {
-        if (pillaring != null && false) { // TODO временная заглушка
-            if (debug) { System.out.println("Apply custom data: PILLARING AI"); }
-            mob.tasks.addTask(Pillaring.TASK_PRIORITY, new Pillaring(
-                    mob, pillaring.block.toString()
-            ));
-        }
-
-        if (!effects.isEmpty()) {
-            if (debug) { System.out.println("Apply custom data: POTION EFFECTS"); }
-        }
-        for (CustomMobEffect effect : effects) {
-            Potion apply = Potion.getPotionFromResourceLocation(effect.effectID);
-            if (apply == null) {
-                // TODO
-                continue;
+        if (false) { // TODO временная заглушка
+            if (pillaring != null) {
+                if (debug) { System.out.println("Apply custom data: PILLARING AI"); }
+                mob.tasks.addTask(Pillaring.TASK_PRIORITY, new Pillaring(
+                        mob, pillaring.block.toString()
+                ));
             }
-            mob.addPotionEffect(new PotionEffect(
-                    apply,
-                    effect.duration,
-                    effect.amplifier,
-                    false, // TODO ???
-                    effect.particles
-            ));
         }
 
-        if (health != null) {
-            if (debug) { System.out.println("Apply custom data: HEALTH"); }
-            mob.getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(health.customMobHealth);
-
-            // Нужно ли???
-            float currentHealthCustom;
-            if (health.defaultMobHealth == currentHP) {
-                currentHealthCustom = health.customMobHealth;
-            } else {
-                currentHealthCustom = (health.defaultMobHealth / currentHP) * health.customMobHealth;
+        if (true) {
+            if (!effects.isEmpty()) {
+                if (debug) { System.out.println("Apply custom data: POTION EFFECTS"); }
             }
+            for (CustomMobEffect effect : effects) {
+                Potion apply = Potion.getPotionFromResourceLocation(effect.effectID);
+                if (apply == null) {
+                    // TODO
+                    continue;
+                }
+                mob.addPotionEffect(new PotionEffect(
+                        apply,
+                        effect.duration,
+                        effect.amplifier,
+                        false, // TODO ???
+                        effect.particles
+                ));
+            }
+        }
+
+        if (true) {
+            if (health != null) {
+                if (debug) { System.out.println("Apply custom data: HEALTH"); }
+                mob.getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(health.customMobHealth);
+
+                // Нужно ли???
+                float currentHealthCustom;
+                if (health.defaultMobHealth == currentHP) {
+                    currentHealthCustom = health.customMobHealth;
+                } else {
+                    currentHealthCustom = (health.defaultMobHealth / currentHP) * health.customMobHealth;
+                }
 //            mob.setHealth(health.customMobHealth);
-            mob.setHealth(currentHealthCustom);
+                mob.setHealth(currentHealthCustom);
+            }
         }
 
         // TODO remove debug
-        DebugPathVisualisation.initDebugPathVisualisation(mob);
+        if (true) {
+            DebugPathVisualisation.initDebugPathVisualisation(mob);
+        }
 
 //        // Pathfinding stuff - n2
 //        // Соблюсти очерёдность: учитывать конфиг BreakBlocks
@@ -1124,21 +1186,20 @@ public class EntityJoin {
     }
 
     private static boolean invalidEvent(final EntityJoinWorldEvent event) {
-        if (event.getWorld().isRemote) {
+        if (event == null || event.getWorld() == null)
             return true;
-        }
-        if (event.getResult() == Event.Result.DENY) {
+        if (event.getWorld().isRemote)
             return true;
-        }
-        if (event.getEntity() == null) {
+
+        if (event.getResult() == Event.Result.DENY)
             return true;
-        }
-        if (!(event.getEntity() instanceof EntityLiving)) {
+
+        if (event.getEntity() == null)
             return true;
-        }
-        if (!event.getEntity().isEntityAlive()) {
+        if (!(event.getEntity() instanceof EntityLiving))
             return true;
-        }
+        if (!event.getEntity().isEntityAlive())
+            return true;
 
         return false;
     }

@@ -1,9 +1,11 @@
 package com.purplerupter.bacchanalianmobs.aaalib.cache.data.entity;
 
+import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityLivingBaseDataProvider;
 import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityLivingDataProvider;
 import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.TargetEntityClass;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.inventory.EntityEquipmentSlot;
@@ -97,6 +99,21 @@ public class CachedEntityLivingData extends CachedEntityLivingBaseData implement
         synchronized (this.actualEntityObjectMonitor) {
             return this.actualEntityObject;
         }
+    }
+
+    private volatile EntityLivingBaseDataProvider attackTarget = null;
+
+    @Override
+    public EntityLivingBaseDataProvider getAttackTarget() {
+        return this.attackTarget;
+    }
+
+    public void updateAttackTarget(final EntityLivingBase newTarget) {
+        updateAttackTarget(EntityLivingBaseDataProvider.getProvider(newTarget));
+    }
+
+    public void updateAttackTarget(final EntityLivingBaseDataProvider newTarget) {
+        this.attackTarget = newTarget;
     }
 
     private static boolean hasTaskInCollection(

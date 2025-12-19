@@ -50,6 +50,11 @@ public class AITaskBreakBlock extends EntityAIBase {
     }
 
     public boolean shouldExecute() {
+        // TODO test
+        if (true) {
+            return true;
+        }
+
         if (entityTurret.getHealth() > 0) {
             if (debug) { System.out.println("Entity turret's health is greater than 0. It is: " + entityTurret.getHealth() + ". Skipping execution."); }
             return false;

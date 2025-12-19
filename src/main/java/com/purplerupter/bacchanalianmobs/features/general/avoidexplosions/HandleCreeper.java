@@ -9,7 +9,8 @@ import static com.purplerupter.bacchanalianmobs.features.general.avoidexplosions
 public class HandleCreeper {
     @SubscribeEvent
     public void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
-        if (event.getEntity().world.isRemote) { return; }
+        if (event.getEntity().world.isRemote)
+            return;
 
         if (event.getEntity() instanceof EntityCreeper) {
             EntityCreeper creeper = (EntityCreeper) event.getEntity();

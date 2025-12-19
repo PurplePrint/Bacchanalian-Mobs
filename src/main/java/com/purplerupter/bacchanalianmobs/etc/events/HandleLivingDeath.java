@@ -52,6 +52,8 @@ public class HandleLivingDeath {
                         event.getEntity().getEntityData().getString(AbilityMinions.MINION_NBT_TAG)
                 );
                 Entity minionOwner = EntityKeyLong.getEntityFromKey(key, event.getEntity().getServer());
+                if (minionOwner == null)
+                    return;
                 minionOwner.getEntityData().setShort(AbilityMinions.MINIONS_COUNT_NBT_TAG,
                         (short) (minionOwner.getEntityData().getShort(AbilityMinions.MINIONS_COUNT_NBT_TAG) - 1)
                 );

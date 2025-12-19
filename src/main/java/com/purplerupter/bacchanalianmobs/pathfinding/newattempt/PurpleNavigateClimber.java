@@ -6,6 +6,7 @@ import com.purplerupter.bacchanalianmobs.aaalib.cache.data.world.WorldImitation;
 import com.purplerupter.bacchanalianmobs.aaalib.event.WorldLoadEventHandler;
 import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityLivingDataProvider;
 import com.purplerupter.bacchanalianmobs.etc.datastorage.CustomMobBreaking;
+import com.purplerupter.bacchanalianmobs.pathfinding.ExtendedPath;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.player.EntityPlayer;
@@ -72,7 +73,7 @@ public class PurpleNavigateClimber extends PurpleNavigateGround {
     /**
      * Returns path to given BlockPos
      */
-    public Path getPathToPos(final BlockPos pos) {
+    public ExtendedPath getPathToPos(final BlockPos pos) {
         this.targetPosition = pos;
         return super.getPathToPos(pos);
     }

@@ -7,6 +7,7 @@ import net.minecraft.world.World;
 
 import java.util.Random;
 
+@Deprecated
 public class GetFreeRandomPosNearby {
     public static BlockPos getFreeRandomPosNearby(World world, BlockPos center,
                                                   int minDistanceXZ, int maxDistanceXZ, int minDistanceY, int maxDistanceY

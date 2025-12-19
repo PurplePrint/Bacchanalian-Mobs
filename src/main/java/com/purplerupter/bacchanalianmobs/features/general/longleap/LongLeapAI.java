@@ -9,6 +9,7 @@ import com.purplerupter.bacchanalianmobs.etc.CommonConfig;
 import com.purplerupter.bacchanalianmobs.etc.datastorage.features.CustomLongLeap;
 import com.purplerupter.bacchanalianmobs.etc.events.MobSpawnEventHandler;
 import com.purplerupter.bacchanalianmobs.features.general.jumpoverpit.JumpOverPitAI;
+import com.purplerupter.bacchanalianmobs.reaching.main.IReachingMethod;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
@@ -18,14 +19,13 @@ import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.text.TextComponentString;
 import net.minecraft.world.WorldServer;
 
 import javax.annotation.Nullable;
 
 import static com.purplerupter.bacchanalianmobs.BacchanalianMobs.debug;
 
-public abstract class LongLeapAI extends EntityAIBase {
+public abstract class LongLeapAI extends EntityAIBase implements IReachingMethod {
 //    public static final int TASK_PRIORITY = 3;
 //    public static final int TASK_PRIORITY = 2;
 //    public static final int TASK_PRIORITY = 0;
@@ -90,6 +90,9 @@ public abstract class LongLeapAI extends EntityAIBase {
     // bruh fix
     private boolean rEsEt = false;
 
+    // bruh fix n2?
+    private boolean reachingDisabledOnTargetChange_JumpOverPit = false;
+
 //    public LongLeapAI(EntityLiving entity) {
 //        this.entity = entity;
 //
@@ -134,6 +137,10 @@ public abstract class LongLeapAI extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
+        if (this.reachingDisabledOnTargetChange_JumpOverPit) {
+            return false;
+        }
+
         if (this.rEsEt) {
             return false;
         }
@@ -175,6 +182,10 @@ public abstract class LongLeapAI extends EntityAIBase {
 
     @Override
     public boolean shouldContinueExecuting() {
+        if (this.reachingDisabledOnTargetChange_JumpOverPit) {
+            return false;
+        }
+
         // bruh
         if (this.rEsEt) {
             return false;
@@ -581,6 +592,8 @@ public abstract class LongLeapAI extends EntityAIBase {
     public void startJumpOverPit() {
         this.jumpOverPitFlag = true;
 
+        this.reachingDisabledOnTargetChange_JumpOverPit = false;
+
         // bruh
         stopReset();
     }
@@ -742,6 +755,11 @@ public abstract class LongLeapAI extends EntityAIBase {
         FEATURES_JUMP_OVER,
         PATH_SHORTENING,
         ;
+    }
+
+    @Override
+    public void stopAdvancedReaching() {
+        this.reachingDisabledOnTargetChange_JumpOverPit = true;
     }
 
 }

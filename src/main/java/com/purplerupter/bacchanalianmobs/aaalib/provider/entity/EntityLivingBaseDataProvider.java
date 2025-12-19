@@ -18,16 +18,16 @@ import java.util.List;
 public interface EntityLivingBaseDataProvider extends EntityDataProvider {
 
     static EntityLivingBaseDataProvider getProvider(final EntityLivingBase entity) {
-        if (entity == null) {
-            throw new NullPointerException(Entity.class.getSimpleName() + " object is null");
-        }
-
-        final Class<? extends Entity> targetClass = EntityLivingBase.class;
-//        if (!entity.getClass().isAssignableFrom(targetClass)) {
-        if (!targetClass.isAssignableFrom(entity.getClass())) {
-            throw new ClassCastException("Entity class: " + entity.getClass().getSimpleName()
-                    + " is not assignable from the target class for this DataProvider: " + targetClass);
-        }
+//        if (entity == null) {
+//            throw new NullPointerException(Entity.class.getSimpleName() + " object is null");
+//        }
+//
+//        final Class<? extends Entity> targetClass = EntityLivingBase.class;
+////        if (!entity.getClass().isAssignableFrom(targetClass)) {
+//        if (!targetClass.isAssignableFrom(entity.getClass())) {
+//            throw new ClassCastException("Entity class: " + entity.getClass().getSimpleName()
+//                    + " is not assignable from the target class for this DataProvider: " + targetClass);
+//        }
 
         return (EntityLivingBaseDataProvider) entity;
     }

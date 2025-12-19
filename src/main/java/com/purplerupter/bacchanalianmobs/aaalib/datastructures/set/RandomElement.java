@@ -16,7 +16,6 @@ public class RandomElement {
             return null;
         if (set.isEmpty())
             return null;
-
         if (random == null)
             return null;
 

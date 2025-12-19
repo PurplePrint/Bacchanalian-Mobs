@@ -1,6 +1,5 @@
 package com.purplerupter.bacchanalianmobs.aiutils.passability;
 
-import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.util.math.BlockPos;
@@ -92,7 +91,7 @@ public class RoofChecker {
         IBlockState state = world.getBlockState(pos);
 //        Block block = state.getBlock();
 //        return block.isAir(state, world, pos) || block.isPassable(world, pos);
-        return FreeSpaceChecker.isAbyssBlock(world, pos, state, false, false, false);
+        return ComplexFreeSpaceChecker.isEmptyBlock(world, pos, state, false, false, false);
     }
 
     private static void printDebug() {

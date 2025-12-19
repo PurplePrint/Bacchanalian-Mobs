@@ -177,6 +177,7 @@ public class XRayEntityAI extends EntityAIBase {
             // Цель моба - это конкретный игрок, моб выбирает его
             else {
                 // TODO а что если этот конкретный игрок недоступен???
+                // TODO перенести этот код ниже, после 'shouldExecute = lawfulTarget()'
                 // Конкретный игрок определен при назначении ИИ задачи, дополнительные вычисления не нужны
                 if (!this.setTarget) {
                     this.setTarget = true;

@@ -1,7 +1,11 @@
 package com.purplerupter.bacchanalianmobs.lords.ability;
 
+import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityDataProvider;
+import com.purplerupter.bacchanalianmobs.aiutils.positionfinder.ClosestFreeSpot;
 import com.purplerupter.bacchanalianmobs.lords.ability.main.AbilityBase;
 import com.purplerupter.bacchanalianmobs.lords.ability.utils.sapper.EntityTNTNonDestructive;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.math.AxisAlignedBB;
@@ -11,10 +15,7 @@ import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public class AbilitySapper extends AbilityBase {
 
@@ -25,6 +26,8 @@ public class AbilitySapper extends AbilityBase {
     public boolean noDamageToMonsters;
 
     public static final Map< Short, List<BlockPos> > sapperTNTsInDimensions = new HashMap<>();
+
+//    public final Int2ObjectOpenHashMap<Set<EntityTNTNonDestructive>> ownedTNTs = new Int2ObjectOpenHashMap<>();
 
     public AbilitySapper() {
         super(AbilitySapper.class);
@@ -61,13 +64,31 @@ public class AbilitySapper extends AbilityBase {
                     return;
                 }
 
+                BlockPos processed = ClosestFreeSpot.get(this.entity.world, behindMob);
+                if (processed == null) {
+                    // Рядом с мобом нет подходящего места, чтобы разместить TNT
+                    return;
+                }
+
                 World world = this.entity.getEntityWorld();
-                EntityTNTNonDestructive tnt = new EntityTNTNonDestructive(world, behindMob.getX() + 0.5, behindMob.getY(), behindMob.getZ() + 0.5, null);
-                tnt.setFuse(Integer.MAX_VALUE); // Устанавливаем нулевой таймер, чтобы TNT оставался неактивным
+                EntityTNTNonDestructive tnt = new EntityTNTNonDestructive(
+                        world,
+                        behindMob.getX() + 0.5, behindMob.getY(), behindMob.getZ() + 0.5,
+                        null,
+                        this.entity,
+                        this.activationRadius, this.preventGriefing, this.noDamageToMonsters
+                );
+                tnt.setOwner(this.entity);
+//                tnt.setFuse(Integer.MAX_VALUE); // Устанавливаем нулевой таймер, чтобы TNT оставался неактивным
                 world.spawnEntity(tnt);
 
                 sapperTNTsInDimensions.computeIfAbsent((short) world.provider.getDimension()
                         , k -> new ArrayList<>()).add(new BlockPos(tnt));
+
+//                if (!this.ownedTNTs.containsKey(this.entity.dimension)) {
+//                    this.ownedTNTs.put(this.entity.dimension, new HashSet<>());
+//                }
+//                this.ownedTNTs.get(this.entity.dimension).add(tnt);
 
             }
         }
@@ -101,5 +122,9 @@ public class AbilitySapper extends AbilityBase {
     @Override
     public void onProjectileHit(LivingHurtEvent event) {
 
+    }
+
+    public static boolean isOwnerOf(EntityTNTNonDestructive tnt, Entity mob) {
+        return tnt.getOwner() == EntityDataProvider.getProvider(mob).getTBUK();
     }
 }

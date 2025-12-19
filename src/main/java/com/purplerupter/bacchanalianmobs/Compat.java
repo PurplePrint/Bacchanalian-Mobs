@@ -1,5 +1,8 @@
 package com.purplerupter.bacchanalianmobs;
 
+import com.purplerupter.bacchanalianmobs.aaalib.provider.world.WorldDataProvider;
+import net.minecraft.world.World;
+
 import javax.annotation.Nullable;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -10,6 +13,8 @@ public class Compat {
     public static final String techgunsId = "techguns";
     public static final String mixinBooterId = "mixinbooter";
     public static final String mixinBooterWithVersion = mixinBooterId + "@[10.0,)";
+    public static final String abstractRPGid = "arpg";
+    public static final String abstractRPG_ClassPathKeyword = ".Vivern.Arpg.";
 
     /*
     Techguns stuff
@@ -35,5 +40,10 @@ public class Compat {
         В таком случае, будет использован этот фаллбэк.
          */
         return BMobsConstants.SRP_LOWEST_EVOLUTION_PHASE;
+    }
+
+    public static int getWorldHeight(WorldDataProvider world) {
+        // TODO задел для мода 'MuchMore!'
+        return 256;
     }
 }

@@ -65,6 +65,10 @@ public class DiggingUtils {
         if (itemStack == null || itemStack.isEmpty())
             return false;
 
+        if (isUnbreakableBlock(state)) {
+            return false;
+        }
+
         for (final String toolType : itemStack.getItem().getToolClasses(itemStack)) {
             if (block.isToolEffective(toolType, state)) {
                 final int toolLevel = itemStack.getItem().getHarvestLevel(itemStack, toolType, null, state);
@@ -73,6 +77,15 @@ public class DiggingUtils {
         }
 
         return false;
+    }
+
+    private static boolean isUnbreakableBlock(IBlockState blockState) {
+//        // TODO remove debug
+//        if (blockState.getBlock().blockHardness < 0) {
+//            System.out.println("Unbreakable block: " + blockState.getBlock().getRegistryName().toString());
+//        }
+
+        return blockState.getBlock().blockHardness < 0;
     }
 
     public static ItemStack chooseItemStack(final ItemStack mainhand, final ItemStack offhand) {
@@ -142,7 +155,7 @@ public class DiggingUtils {
                     " Tool for stone blocks? " + config.toolForStone +
                     " Is this block a stone? " + stoneBlock +
                     " Effective tool: " + blockState.getBlock().getHarvestTool(blockState)
-                    + " Material: " + blockState.getMaterial().toString()
+                    + " Material: " + blockState.getMaterial()
             );
 
             if (!config.breakStoneBlocks && stoneBlock) {

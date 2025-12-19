@@ -98,9 +98,10 @@ public class CachedEntityData implements EntityDataProvider {
     public WorldImitation worldImitation;
     private final Object worldImitationMonitor = new Object();
     public WorldImitation getWorldImitation() {
-        synchronized (this.worldImitationMonitor) {
-            return this.worldImitation;
-        }
+//        synchronized (this.worldImitationMonitor) { // TODO излишний замок?
+//            return this.worldImitation;
+//        }
+        return this.worldImitation;
     }
 
     @Override
@@ -115,11 +116,12 @@ public class CachedEntityData implements EntityDataProvider {
 
     @Nullable
     private WorldDataProvider getWorldDataProvider_Actual() {
-        try {
-            return WorldDataProvider.getProvider(this.getWorldImitation());
-        } catch (NullPointerException e) {
-            return null;
-        }
+//        try {
+//            return WorldDataProvider.getProvider(this.getWorldImitation());
+//        } catch (NullPointerException e) {
+//            return null;
+//        }
+        return this.getWorldImitation();
     }
 
     public final String name;

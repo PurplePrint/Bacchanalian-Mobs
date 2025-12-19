@@ -1,15 +1,19 @@
 package com.purplerupter.bacchanalianmobs.aaalib.provider.world;
 
-import com.purplerupter.bacchanalianmobs.aaalib.cache.data.world.WorldImitation;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
-public interface WorldDataProvider {
+import java.util.List;
+
+public interface WorldDataProvider extends IBlockAccess {
 
     static WorldDataProvider getProvider(final World world) {
-        if (world == null) {
-            throw new NullPointerException(World.class.getSimpleName() + " object is null");
-        }
+//        if (world == null) {
+//            throw new NullPointerException(World.class.getSimpleName() + " object is null");
+//        }
 
         // pointless check
 //        final Class<? extends World> targetClass = World.class;
@@ -21,13 +25,30 @@ public interface WorldDataProvider {
         return (WorldDataProvider) world;
     }
 
-    static WorldDataProvider getProvider(final WorldImitation worldImitation) {
-        if (worldImitation == null) {
-            throw new NullPointerException(WorldImitation.class.getSimpleName() + " object is null");
-        }
+    World getActualWorldObj();
 
-        return (WorldDataProvider) worldImitation;
-    }
+//    @Deprecated
+//    static WorldDataProvider getProvider(final WorldImitation worldImitation) {
+//        if (worldImitation == null) {
+//            throw new NullPointerException(WorldImitation.class.getSimpleName() + " object is null");
+//        }
+//
+//        return (WorldDataProvider) worldImitation;
+//    }
+
+    ChunkDataProvider getChunk_Actual(int chunkX, int chunkZ);
 
     boolean collidesWithAnyBlock_Actual(final AxisAlignedBB bbox);
+
+//    boolean collidesWithAnyBlock(AxisAlignedBB bbox);
+
+    void addCollisionBoxToList(final IBlockState state, final BlockPos pos, final AxisAlignedBB aabb, final List<AxisAlignedBB> collidingBoxes);
+
+    default BlockPos getHeight_Actual(BlockPos pos) {
+        return new BlockPos(pos.getX(), this.getHeight_Actual(pos.getX(), pos.getZ()), pos.getZ());
+    }
+
+    int getHeight_Actual(int x, int z);
+
+    int getHeight_Actual();
 }

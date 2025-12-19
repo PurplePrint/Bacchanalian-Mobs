@@ -1,8 +1,12 @@
 package com.purplerupter.bacchanalianmobs.reaching.ai;
 
 import com.purplerupter.bacchanalianmobs.BacchanalianMobs;
-import com.purplerupter.bacchanalianmobs.aaalib.blockpos.AsyncBlockPosPool;
-import com.purplerupter.bacchanalianmobs.aiutils.target.LawfulTarget;
+import com.purplerupter.bacchanalianmobs.aaa.ValidPath;
+import com.purplerupter.bacchanalianmobs.aaalib.debug.Crash;
+import com.purplerupter.bacchanalianmobs.aaalib.event.WorldLoadEventHandler;
+import com.purplerupter.bacchanalianmobs.aaalib.util.enumutils.SerializableEnum;
+import com.purplerupter.bacchanalianmobs.ai.TaskReseter;
+import com.purplerupter.bacchanalianmobs.aitemplate.EntityAITemplate;
 import com.purplerupter.bacchanalianmobs.etc.datastorage.CustomMobBreaking;
 import com.purplerupter.bacchanalianmobs.etc.datastorage.CustomMobPillarBreaking;
 import com.purplerupter.bacchanalianmobs.etc.datastorage.CustomMobPillaring;
@@ -10,37 +14,48 @@ import com.purplerupter.bacchanalianmobs.etc.datastorage.features.CustomJumpOver
 import com.purplerupter.bacchanalianmobs.pathfinding.ExtendedPath;
 import com.purplerupter.bacchanalianmobs.pathfinding.ExtendedPathPoint;
 import com.purplerupter.bacchanalianmobs.pathfinding.ICustomNavigator;
-import com.purplerupter.bacchanalianmobs.pathfinding.main.CustomNavigatorCheck;
 import com.purplerupter.bacchanalianmobs.pathfinding.newattempt.PurpleNavigateGround;
-import com.purplerupter.bacchanalianmobs.transport.config.TransportConfig;
 import com.purplerupter.bacchanalianmobs.reaching.main.EnumReachTargetAI;
+import com.purplerupter.bacchanalianmobs.reaching.main.IReachingMethod;
+import com.purplerupter.bacchanalianmobs.transport.config.TransportConfig;
+import it.unimi.dsi.fastutil.ints.Int2ByteOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.pathfinding.Path;
 import net.minecraft.pathfinding.PathNavigate;
-import net.minecraft.pathfinding.PathPoint;
+import net.minecraft.pathfinding.PathNavigateGround;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.text.TextComponentString;
+import net.minecraft.world.IBlockAccess;
+import net.minecraftforge.common.DimensionManager;
 
-import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
+import static com.purplerupter.bacchanalianmobs.aaalib.util.AsyncMCUtils.serverSynchronizedConsumer;
+import static com.purplerupter.bacchanalianmobs.aaalib.util.AsyncMCUtils.serverSynchronizedRunnable;
 import static com.purplerupter.bacchanalianmobs.reaching.ReachingTaskSelectionLogic.selectReachingAI;
 
-public class AdvancedReachingAI extends EntityAIBase {
+public class AdvancedReachingAI extends EntityAITemplate {
 
-    public static final int TASK_PRIORITY = 1;
+    public static final String TARGETS_REACHING_STATE = BacchanalianMobs.NBT_PREFIX + "TargetsReachingState";
 
-    public static final String REACHING_ALREADY_PROCESSED_TAG = BacchanalianMobs.NBT_PREFIX + "ReachingAlreadyProcessed";
-//    private boolean reachingAlreadyProcessed_cached = false;
-//    private boolean reachingAlreadyProcessedCacheExist = false;
+    protected final List<IReachingMethod> reachingAIs = new ArrayList<>();
 
-    protected final EntityLiving mob;
+    public void addReachingMethod(final IReachingMethod method) {
+        this.reachingAIs.add(method);
+    }
+
     protected final Set<EnumReachTargetAI> availableAIs;
 
     public final @Nullable CustomMobBreaking breaking;
@@ -49,47 +64,104 @@ public class AdvancedReachingAI extends EntityAIBase {
     public final @Nullable CustomJumpOverPit jumpOverPit;
     public final @Nullable CustomMobPillarBreaking pillarBreaking;
 
-    protected boolean hasTarget;
-    protected boolean targetUnreachable;
-    // Блокировать выполнение этой задачи с возможным лишним поведением, если моб уже получил новые задачи и находится на пути к цели
-    protected boolean unreachableTargetInProcess;
-
-//    private int failedPathFindsCount = 0;
-//    // Если проверки будут происходить каждую секунду (interval == 20), то этот параметр - количество секунд, в течении которого цель атаки недоступна
-//    private final int failedPathFindsToUnreachableState;
-////    private static final int failedPathFindsToUnreachableState_default = 10;
-//    private static final int failedPathFindsToUnreachableState_default = 4;
-
-//    private int successfulPathFindsCount = 0;
-//    private final int successfulPathFindsToReduceUnreachableCount;
-////    private static final int sucessfulPathFindsToReduceUnreachableCount_default = 5;
-//    private static final int sucessfulPathFindsToReduceUnreachableCount_default = 3;
+    private final PathNavigate navigator;
+    private final ICustomNavigator customNavigator;
 
     /*
     Более гибкий способ нелинейного начисления успешных/неудавшихся попыток поиска пути.
      */
-    protected float reachabilityConfidence = 0.0F; // от -1.0 (недостижимо) до +1.0 (достижимо)
+//    protected float reachabilityConfidence = 0.0F; // от -1.0 (недостижимо) до +1.0 (достижимо)
+    // Индивидуально для каждого Entity, на основе их ID
+    protected Int2FloatOpenHashMap reachabilityConfidenceMap = new Int2FloatOpenHashMap(); // от -1.0 (недостижимо) до +1.0 (достижимо)
     public static final float confidence_min = -1.0F;
     public static final float confidence_max = 1.0F;
+    public static final float confidence_default = 0.0F;
     public static final float confidence_increase = 0.1F;
     public static final float confidence_decrease = -0.2F;
     public static final float confidence_to_fail = -0.8F;
 
-    private int timer = 0;
-    private final int interval;
-    private static final int intervalDefault = 20;
+    /*
+    Интервалы и таймеры - в тиках (20 тиков к 1 секунде)
+     */
+    private final int pathCheckInterval;
+    private static final int pathCheckIntervalDefault = 40;
+    private final int normalPathFindInterval;
+    private static final int normalPathFindIntervalDefault = 20;
 
-    private int oldTargetID = Integer.MIN_VALUE;
-    private int waitForCheckTimer = 0;
-    private int waitForCheck = 20; // TODO config
-    private long mobTicksPrevious = 0;
+    private final Int2IntOpenHashMap pathToEntitiesHash = new Int2IntOpenHashMap();
+//    private final IntOpenHashSet nullPathToEntities = new IntOpenHashSet();
+
+    private int targetIDPrevious = INVALID_TARGET_ID;
+    private int targetIDCurrent = INVALID_TARGET_ID;
+    private static final int INVALID_TARGET_ID = Integer.MIN_VALUE;
+
+    @Nullable
+    protected EnumReachTargetAI selectedReaching = null;
+    protected final Set<EnumReachTargetAI> turnedOffMethods = EnumSet.noneOf(EnumReachTargetAI.class);
+
+    public void selectReachingMethod(final EnumReachTargetAI method) {
+//        // TODO remove debug
+//        System.out.println("Select Reaching method - " + method);
+        this.selectedReaching = method;
+    }
+
+    public boolean isThisReachingMethodAllowed(IReachingMethod method) {
+        return isThisReachingMethodAllowed(method.getVariant());
+    }
+
+    public boolean isThisReachingMethodAllowed(EnumReachTargetAI method) {
+        if (this.turnedOffMethods.contains(method)) {
+//            // TODO remove debug
+//            System.out.println("huy");
+            return false;
+        }
+//        // TODO remove debug
+//        System.out.println("this.selectedReaching: " + this.selectedReaching + " || method: " + method);
+        return this.selectedReaching != null && this.selectedReaching == method;
+    }
+
+//    protected ReachabilityState reachabilityState = ReachabilityState.defaultState();
+    private final Int2ByteOpenHashMap reachabilityStateMap = new Int2ByteOpenHashMap(); // Отдельное значение для каждой сущности (по числовому ID)
+
+    protected enum ReachabilityState implements SerializableEnum {
+        REACHABLE,
+        UNREACHABLE,
+        UNDEFINED,
+        ;
+
+        public static ReachabilityState defaultState() {
+            return UNDEFINED;
+        }
+    }
+
+    private final IntOpenHashSet unreliableEntities = new IntOpenHashSet();
+
+    private final IntOpenHashSet entitiesWithReachingAlreadyProcessed = new IntOpenHashSet();
+
+    private boolean waitForAsyncReachingCheck = false;
+    private boolean asyncReachingResultForDifferentEntity = false;
+    private boolean asyncRequestCanceled = false;
+
+    private boolean reachingPermission = true;
+
+    public boolean isReachingAllowed() {
+        return this.reachingPermission;
+    }
 
     public AdvancedReachingAI(
-            final EntityLiving mob, final Set<EnumReachTargetAI> availableAIs,
+            final EntityLiving entity, final Set<EnumReachTargetAI> availableAIs,
             final @Nullable CustomMobBreaking breaking, final @Nullable CustomMobPillaring pillaring, final @Nullable TransportConfig transport,
             final @Nullable CustomJumpOverPit jumpOverPit, final @Nullable CustomMobPillarBreaking pillarBreaking
     ) {
-        this.mob = mob;
+        super(entity);
+
+        this.navigator = entity.getNavigator();
+        if (this.navigator instanceof ICustomNavigator) {
+            this.customNavigator = (ICustomNavigator) this.navigator;
+        } else {
+            this.customNavigator = null;
+        }
+
         this.availableAIs = availableAIs;
 
         this.breaking = breaking;
@@ -98,520 +170,401 @@ public class AdvancedReachingAI extends EntityAIBase {
         this.jumpOverPit = jumpOverPit;
         this.pillarBreaking = pillarBreaking;
 
-        this.hasTarget = false;
-        this.targetUnreachable = false;
-        this.unreachableTargetInProcess = false;
-
-        this.interval = intervalDefault; // TODO config
-
-//        this.failedPathFindsToUnreachableState = failedPathFindsToUnreachableState_default; // TODO config
-//        this.successfulPathFindsToReduceUnreachableCount = sucessfulPathFindsToReduceUnreachableCount_default; // TODO config
-
-//        this.setMutexBits(MutexConstants.REACHING_AND_RELATED);
+        this.pathCheckInterval = pathCheckIntervalDefault; // TODO config
+        this.normalPathFindInterval = normalPathFindIntervalDefault; // TODO config
     }
 
-    // TODO оптимизация, выглядит работоспособной в теории, но никто не застрахован от ошибок. Обратить внимание, если возникнут проблемы
     @Override
-    public boolean shouldExecute() {
-        if (this.unreachableTargetInProcess) {
+    public int getTaskPriority() {
+        return 1;
+    }
+
+    @Override
+    public int getMutexBit() {
+        // TODO
+//        MutexConstants.REACHING_AND_RELATED
+        return 0;
+    }
+
+    @Override
+    public int shouldContinueUpdateInterval() {
+        return 1;
+    }
+
+    @Override
+    public boolean shouldExecuteCustom() {
+        return super.defaultShouldExecute();
+    }
+
+    @Override
+    public boolean updateShouldContinue() {
+        return super.defaultShouldContinue();
+    }
+
+    @Override
+    public void updateTaskCustom() {
+        /*
+        Обновлять ID цели в самом начале каждого тика - это важно для всей логики.
+         */
+        updateTargetID();
+
+        if (this.waitForAsyncReachingCheck
+                && this.asyncReachingResultForDifferentEntity) {
+            cancelAsyncRequest();
+        }
+
+        if (this.asyncRequestCanceled) {
+            disableReachingPermission();
+            resetAsyncFlags();
+        }
+
+        if (isUnreachable()) {
+            updateTaskPhase(LifeCyclePhase.ACTION);
+
 //            // TODO remove debug
 //            System.out.println("01");
-//            return false;
-            /*
-            Другая логика - не блокировать выполнение задачи полностью, а выполнять минимальный набор кода,
-            который позволит разблокировать ИИ задачу, если цель на этот раз оказалась достижимой
-            (жизненный цикл не прекращается)
-             */
-            return true;
-        }
-        if (this.targetUnreachable) {
-//            // TODO remove debug
-//            System.out.println("02");
-            return true;
-        }
-
-        if (this.waitForCheckTimer > 0) {
-            try {
-                this.waitForCheckTimer -= (int) (this.mob.ticksExisted - this.mobTicksPrevious);
-            } catch (Exception e) { // hmmm...
-                resetWaitForNextCheck();
-            }
-
-//            // TODO remove debug
-//            System.out.println("03");
-
-            return false;
-        }
-
-        /*
-        Оптимизация состоит в том, чтобы выполнять проверку валидности сущности, только если ранее
-        целью для атаки моба была другая сущность.
-         */
-        if (this.oldTargetID == Integer.MIN_VALUE) { // Первый запуск, или когда у моба сменилась цель для атаки
-            boolean should = isLawfulTarget();
-            if (should) {
-//                // TODO remove debug
-//                System.out.println("04");
-                this.oldTargetID = this.mob.getAttackTarget().getEntityId();
-            } else {
-//                // TODO remove debug
-//                System.out.println("05");
-                setWaitForNextCheck();
-            }
-            return should;
-
-        } else {
-//            // TODO remove debug
-//            System.out.println("06");
-            return isSameTarget();
-        }
-    }
-
-    private boolean isLawfulTarget() {
-        return LawfulTarget.lawfulTarget(this.mob.getAttackTarget());
-    }
-
-    // Оптимизация
-    private boolean isSameTarget() {
-        if (this.mob.getAttackTarget() != null) {
-            if (this.mob.getAttackTarget().getEntityId() == this.oldTargetID) {
-                return true;
-            } else {
-                resetOldTargetID();
-            }
-        }
-
-        resetAlreadyProcessedTag(); // Так как это новая цель - достижение пути к ней тоже может быть новым
-        return false;
-    }
-
-    private void resetOldTargetID() {
-        this.oldTargetID = Integer.MIN_VALUE;
-    }
-
-    private void setWaitForNextCheck() {
-        this.waitForCheckTimer = this.waitForCheck;
-        this.mobTicksPrevious = this.mob.ticksExisted;
-    }
-
-    private void resetWaitForNextCheck() {
-//        this.waitForCheck = 0; // BRUH
-        this.waitForCheckTimer = 0;
-        this.mobTicksPrevious = 0;
-    }
-
-    @Override
-    public void startExecuting() {
-        resetAlreadyProcessedTag();
-        initNormalPathCallUpdateInterval();
-    }
-
-    private void resetAlreadyProcessedTag() {
-//        if (this.mob.getEntityData().hasKey(REACHING_ALREADY_PROCESSED_TAG)) {
-//            this.mob.getEntityData().setBoolean(REACHING_ALREADY_PROCESSED_TAG, false);
-//        }
-        /*
-        Можно заменить if hasKey() -> setBoolean на removeTag - результат тот же
-         */
-        this.mob.getEntityData().removeTag(REACHING_ALREADY_PROCESSED_TAG);
-
-//        this.reachingAlreadyProcessed_cached = false;
-//        this.reachingAlreadyProcessedCacheExist = false; // TODO ???
-    }
-
-    private void setAlreadyProcessed() {
-//        this.mob.getEntityData().setBoolean(REACHING_ALREADY_PROCESSED_TAG, true);
-        setAlreadyProcessedTag();
-//        this.reachingAlreadyProcessed_cached = true;
-        this.unreachableTargetInProcess = true;
-    }
-
-    private void setAlreadyProcessedTag() {
-        this.mob.getEntityData().setBoolean(REACHING_ALREADY_PROCESSED_TAG, true);
-    }
-
-    public void resetUnreachableTargetFlag() {
-        this.unreachableTargetInProcess = false;
-    }
-
-    @Override
-    public boolean shouldContinueExecuting() {
-////        return this.mob.getAttackTarget() != null;
-//        if (this.mob.ticksExisted % 10 == 0) {
-//            return this.mob.getAttackTarget() != null;
-//        }
-//        return true;
-        return !this.unreachableTargetInProcess && this.mob.getAttackTarget() != null;
-    }
-
-    private int normalPathCallUpdateInterval;
-//    private int normalPathCallUpdateInterval_Default = 40;
-//    private static final int normalPathCall_RandomShift = 20;
-    // TODO
-    private int normalPathCallUpdateInterval_Default = 20;
-    private static final int normalPathCall_RandomShift = 10;
-
-    private void initNormalPathCallUpdateInterval() {
-        this.normalPathCallUpdateInterval = normalPathCallUpdateInterval_Default
-                + this.mob.getRNG().nextInt(normalPathCall_RandomShift);
-    }
-
-    private void tryToCallNormalPathCheck() {
-        if (true) {
-            // TODO это тупое дерьмо все равно не работает
-            return;
-        }
-
-        /*
-        Выполнить проверку, является ли цель всё ещё недостижимой, или уже нет
-         */
-        if (this.mob.ticksExisted % this.normalPathCallUpdateInterval == 0) {
-            initNormalPathCallUpdateInterval();
 
             // TODO remove debug
-            System.out.println("Yeaaaaaa!");
-
-            final EntityLivingBase attackTarget = this.mob.getAttackTarget();
-            if (attackTarget != null && attackTarget.isEntityAlive()) {
-
-                // TODO remove debug
-                System.out.println("callNormalPathToEntityCheck...");
-                for (EntityPlayer player : this.mob.world.playerEntities) {
-                    player.sendMessage(new TextComponentString("callNormalPathToEntityCheck..."));
-                }
-
-                callNormalPathToEntityCheck(attackTarget);
-            }
-        }
-    }
-
-    @Override
-    public void updateTask() {
-//        // TODO remove debug
-//        if (this.mob.ticksExisted % 20 == 0) {
-//            System.out.println("update...");
-//        }
-
-        if (this.unreachableTargetInProcess) {
-            /*
-            Облегчённая версия кода вместо полного предотвращения в shouldExecute():
-            Проверяет, достижима ли цель, и если да, то сбрасывает состояние задачи, возобновляя жизненный цикл
-             */
-            tryToCallNormalPathCheck();
-            return;
-        }
-
-        if (this.targetUnreachable) {
-
-            // TODO remove debug
-            System.out.println("Unreachable");
-
-//            tryToCallNormalPathCheck();
-
-            boolean reachingAlreadyProcessed = false;
-//            if (!this.reachingAlreadyProcessedCacheExist || this.mob.ticksExisted % 20 == 0) {
-//                if (this.mob.getEntityData().hasKey(REACHING_ALREADY_PROCESSED_TAG)) {
-//                    reachingAlreadyProcessed = this.mob.getEntityData().getBoolean(REACHING_ALREADY_PROCESSED_TAG);
+            // TODO test
+//            if (false) {
+////            if (this.entity.ticksExisted % 10 == 0) {
+////            }
+////            // TODO test
+////            if (this.entity.getAttackTarget() != null) {
+////                this.entity.getNavigator().setPath(
+////                        this.entity.getNavigator().getPathToEntityLiving(
+////                                this.entity.getAttackTarget()
+////                        ),
+////                        this.entity.getAIMoveSpeed()
+////                );
+////            }
+//                // TODO test
+//                attackTarget = entity.getAttackTarget();
+//
+//                if (attackTarget == null) {
+//                    return;
 //                }
-//                this.reachingAlreadyProcessed_cached = reachingAlreadyProcessed;
+//
+//                entity.getNavigator().clearPath();
+//                if (entity.getNavigator() instanceof PathNavigateGround) {
+//                    ((PathNavigateGround) entity.getNavigator()).setCanSwim(false); // просто для сброса внутренних флагов
+//                }
+//                entity.getNavigator().tryMoveToEntityLiving(attackTarget, entity.getAIMoveSpeed());
+//
+//                entity.getNavigator().onUpdateNavigation();
+//
+//                entity.getMoveHelper().setMoveTo(
+//                        attackTarget.posX + 0.1,
+//                        attackTarget.posY,
+//                        attackTarget.posZ + 0.1,
+//                        entity.getAIMoveSpeed()
+//                );
 //            }
-//            reachingAlreadyProcessed = this.reachingAlreadyProcessed_cached;
 
-            if (this.mob.getEntityData().hasKey(REACHING_ALREADY_PROCESSED_TAG)) {
-                reachingAlreadyProcessed = this.mob.getEntityData().getBoolean(REACHING_ALREADY_PROCESSED_TAG);
+//            // TODO test
+//            if (true) {
+//                System.out.println("test-01");
+//                try {
+//                    PathNavigateGround nav = (PathNavigateGround)entity.getNavigator();
+//                    // NoSuchFieldException
+////                    Field indexField = PathNavigate.class.getDeclaredField("currentPathIndex");
+////                    indexField.setAccessible(true);
+////                    indexField.setInt(nav, 0);
+//
+//                    if (nav instanceof PurpleNavigateGround) {
+//                        System.out.println("test-02");
+//                        PurpleNavigateGround customNav = (PurpleNavigateGround) nav;
+//                        Path newPath = customNav.getPath_DebugCalculateNew(attackTarget);
+//                        customNav.setPath(newPath, entity.getAIMoveSpeed());
+//
+//                        Path path = entity.getNavigator().getPath();
+//                        if (path != null) {
+//                            try {
+//                                System.out.println("Path length: " + path.getCurrentPathLength());
+//                                // метод getCurrentPathIndex может быть приватным — выводим через рефлексию
+//                                Field idx = Path.class.getDeclaredField("currentPathIndex");
+//                                idx.setAccessible(true);
+//                                System.out.println("Path index: " + idx.getInt(path));
+//                            } catch (Exception e) {
+//                                // fallback — распечатать все поля для отладки
+//                                System.out.println("Path fields:");
+//                                for (Field f : Path.class.getDeclaredFields()) {
+//                                    f.setAccessible(true);
+//                                    System.out.println(f.getName() + " = " + f.get(path));
+//                                }
+//                            }
+//                        } else {
+//                            System.out.println("path == null");
+//                        }
+//                    } else {
+//                        System.out.println("test-03");
+//                    }
+//                } catch (Exception e) {
+//                    e.printStackTrace();
+//                    System.out.println("test-04");
+//                }
+//
+////                Path path = entity.getNavigator().getPathToEntityLiving(attackTarget);
+////                if (path != null) {
+////                    entity.getNavigator().setPath(path, entity.getAIMoveSpeed());
+////                }
+//            }
+
+            if (!isReachingAlreadyProcessed()) {
+                /*
+                Сохранить в память флаг, что алгоритм Достижения уже выполнен, если это ещё не сохранено.
+                 */
+                markReachingAlreadyProcessed();
+
+//                // TODO remove debug
+//                System.out.println("02");
+
+                /*
+                Основной код здесь.
+                 */
+                // Вызвать запрос. Он сам включит нужное поведение у моба, и так же подаст сигнал обратно сюда.
+                selectReaching();
+                this.waitForAsyncReachingCheck = true;
+
+//                // TODO remove debug
+//                System.out.println("03");
             }
 
-//            this.reachingAlreadyProcessedCacheExist = true;
+            if (!unreachableStateTagForEntityAlreadyExist()) {
+                /*
+                Сохранить запись о текущей цели для атаки в тег, если её ещё не существует.
+                // TODO и для чего это нужно?
+                 */
+                setUnreachableTag();
+            }
 
-            if (!reachingAlreadyProcessed) {
-//                // TODO remove debug
-//                System.out.println("bbb");
-                // Основной код здесь
-                final boolean success = selectReachingAI(
-                        this.mob, this.availableAIs, this.breaking, this.pillaring, this.transport,
-                        this.jumpOverPit, this.pillarBreaking
-                );
-                if (success) {
-                    // Т.к. это 'updateTask', не нужно выполнять выбор ИИ достижения цели каждый тик.
-                    // Достаточно выполнить выбор один раз, после чего ждать подходящего момента...
-                    setAlreadyProcessed();
-
-                } else {
-                    // Либо аварийный случай (цель или моб это null), не предусмотренный логикой этой задачи. Невозможен при нормальных условиях.
-                    // Либо цель атаки моба - это не игрок. Своего рода оптимизация, чтобы не выполнять сложные ИИ для мобов, сражающихся между собой где-то на фоне.
-                    resetTargetState();
+            /*
+            Попытаться найти нормальный путь к цели, и, если таковой существует, прекратить продвинутое достижение
+             */
+            if (true) {
+                if (this.tickTimerMain % this.normalPathFindInterval == 0) {
+                    tryToFindNormalPath();
                 }
             }
 
             return;
         }
 
-        this.timer++;
-        if (this.timer % this.interval == 0) {
-            resetTimer();
-            if (!isLawfulTarget()) {
-//                // TODO remove debug
-//                System.out.println("Target is not lawful");
+        updateTaskPhase(LifeCyclePhase.WAITING_FOR_START);
+
+        if (this.tickTimerMain % this.pathCheckInterval == 0) {
+            /*
+            Раз в N тиков (не слишком часто), выполнять логику, определяющую, что цель недосягаема.
+             */
+
+            updateTaskPhase(LifeCyclePhase.PREPARATION); // По классификации из Шаблона, эти действия - подготовка
+
+//            updateTargetID(); // С момента последнего запуска этой логики, цель атаки у моба могла поменяться
+            initStoragesIfRequired();
+
+            if (!isSameTarget()) {
+                /*
+                Если цель для атаки у моба поменялась - путь к этой цели может быть другим, и это нужно учитывать.
+                 */
+                onTargetChange();
                 return;
             }
 
             checkPathToTarget();
-
-//            if (this.failedPathFindsCount >= this.failedPathFindsToUnreachableState) {
-            if (isConfidenceFailed()) {
-//                giveUpPathFinding();
-                unreachableAction();
-//                // TODO remove debug
-//                System.out.println("Unreachable target!");
-            }
+            updateReachabilityState();
         }
     }
 
-//    // TODO проверить, как это работает в связке с моим кастомным асинхронным навигатором
-//    private void checkPathToTarget() {
-////        final Path newPathToTarget = this.mob.getNavigator().getPathToEntityLiving(this.mob.getAttackTarget());
-//        final Path newPathToTarget = this.getPathToTarget();
-////        Path currentMobPath = this.mob.getNavigator().currentPath;
-//        final boolean noPath = this.mob.getNavigator().noPath();
-//        final EntityLivingBase attackTarget = this.mob.getAttackTarget();
-//
-//        final boolean pathIsInvalid = pathIsInvalid(newPathToTarget, attackTarget);
-//
-//        // Цель недоступна
-////        if (newPathToTarget == null && currentMobPath == null) {
-////        if (newPathToTarget == null && noPath) {
-//        if ((newPathToTarget == null && noPath)
-//                || (noPath && pathIsInvalid)
-//        ) {
-//            this.failedPathFindsCount += 1;
-//            this.successfulPathFindsCount -= 1; // Кастомная логика подсчёта удачных и неудачных путей. Фантазии автора включены.
-//
-//            // TODO remove debug
-//            System.out.println("No path to target!");
-//
-//        // Только что построенный путь до цели это null, но навигатор всё ещё имеет путь. Это значит:
-//            // Цель всё ещё доступна, но, например, прыгает, отчего единоразовый поиск пути не сработал
-//            // TODO использование асинхронного навигатора в "ленивом" режиме
-//            //  (в теории, по логике) должно исключать такие сценарии
-////        } else if (newPathToTarget == null) {
-////        } else if (newPathToTarget == null || pathIsInvalid) {
-//        } else if ((newPathToTarget == null || pathIsInvalid) && !noPath) {
-//            // TODO remove debug
-//            System.out.println("Old path to target valid, but new path to target is null");
-//
-//        } else {
-//            // TODO remove debug
-//            System.out.println("Process reachable state!");
-//            processReachableState();
-//        }
-//    }
+//    @Nullable
+//    protected EnumReachTargetAI selectReaching() {
+    protected void selectReaching() {
+        selectReachingAI(
+                this.entity, this.availableAIs,
+                this.breaking, this.pillaring, this.transport,
+                this.jumpOverPit, this.pillarBreaking,
+                makeCallbackSuccess(), makeCallbackFail()
+        );
+        enableReachingPermission();
+    }
+
+//    private Runnable makeCallbackSuccess() {
+    private Consumer<EnumReachTargetAI> makeCallbackSuccess() {
+        return serverSynchronizedConsumer(
+                this::asyncRequestSuccess,
+                this.entity
+        );
+    }
+
+    private Runnable makeCallbackFail() {
+        return serverSynchronizedRunnable(
+                this::asyncRequestFailed,
+                this.entity
+        );
+    }
+
+    private void cancelAsyncRequest() {
+        this.waitForAsyncReachingCheck = false;
+        this.asyncReachingResultForDifferentEntity = false;
+        this.asyncRequestCanceled = true;
+    }
+
+    private void asyncRequestCommon() {
+        resetAsyncFlags();
+    }
+
+//    private void asyncRequestSuccess() {
+    private void asyncRequestSuccess(final EnumReachTargetAI selectedMethod) {
+//        // TODO remove debug
+//        System.out.println("Yo-ho-ho");
+        asyncRequestCommon();
+        if (selectedMethod != null) {
+            selectReachingMethod(selectedMethod); // Выбрать этот способ как активный для этой задачи
+            turnOnMethod(selectedMethod); // Если этот метод был выключен ранее - включить обратно
+        }
+    }
+
+    private void asyncRequestFailed() {
+//        // TODO remove debug
+//        System.out.println("eeeeeh");
+        asyncRequestCommon();
+        targetStillUnavailable();
+    }
+
+    private void disableReachingPermission() {
+        this.reachingPermission = false;
+    }
+
+    private void enableReachingPermission() {
+        this.reachingPermission = true;
+    }
+
+    @Override
+    protected void startExecutingCustom() {
+
+    }
+
+    /*
+    Выполняется, когда дефолтное условие для shouldContinue не срабатывает (то есть -
+    когда текущая цель для атаки недействительна). Значит - нужно сбросить все сохранённые данные о ней.
+     */
+    @Override
+    protected void resetTaskCustom() {
+        this.clearAllStructuresForEntity(this.targetIDCurrent);
+        this.resetTargetIDs();
+        resetAsyncFlags();
+        resetReachingPermissionFlag();
+    }
+
+    private void resetAsyncFlags() {
+        this.waitForAsyncReachingCheck = false;
+        this.asyncReachingResultForDifferentEntity = false;
+        this.asyncRequestCanceled = false;
+    }
+
+    private void resetReachingPermissionFlag() {
+        this.reachingPermission = true;
+    }
 
     private void checkPathToTarget() {
-        final @Nonnull EntityLivingBase attackTarget = this.mob.getAttackTarget();
+//        if (!lawfulAttackTarget(true)) { // TODO pointless check (duplicate)?
+//            return;
+//        }
 
-        final PathNavigate navigator = this.mob.getNavigator();
-//        final @Nullable Path currentPath = navigator.getPath();
-        final boolean noPath = navigator.noPath();
+//        final boolean noPath = this.navigator.noPath(); // Не отражает реального положения дел
 
         final Path newPathToTarget = this.getPathToTarget();
-        final boolean pathIsInvalid = pathIsInvalid(navigator, newPathToTarget, attackTarget);
-
-//        /*
-//        Текущий путь для навигатора недействителен (null или маршрут завершён), и новый путь тоже недействителен.
-//        Ну... Мне кажется, дополнительная проверка instanceof здесь необходима.
-//         */
-////        if (noPath && pathIsInvalid) {
-//        if ((noPath && pathIsInvalid) || (pathIsInvalid && (navigator instanceof PurpleNavigateGround))) {
-//            this.failedPathFindsCount += 1;
-//            this.successfulPathFindsCount -= 1; // Кастомная логика подсчёта удачных и неудачных путей. Фантазии автора включены.
-//
-//            // TODO remove debug
-//            System.out.println("No path to target!");
-//
-////        } else if (pathIsInvalid) {
-//        } else if (pathIsInvalid && !(navigator instanceof PurpleNavigateGround)) {
-//            /*
-//            Новый путь до цели недействителен, но в навигаторе активен действительный путь.
-//            Это гипотетическая ситуация, способная возникнуть, например, в момент когда цель подпрыгнула.
-//            (Однако, пример прыжка не годится в случае с асинхронным навигатором, где используется кэш,
-//            и 'newPathToTarget' берётся в ленивом режиме из кэша)
-//             */
-//            // TODO remove debug
-//            System.out.println("Old path to target valid, but new path to target is null");
-//
-//        } else {
-//            /*
-//            Цель доступна обычными способами, без ухищрений.
-//             */
-//            // TODO remove debug
-//            System.out.println("Process reachable state!");
-//            processReachableState();
-//        }
+        final boolean pathIsInvalid = sameFailedPath(newPathToTarget)
+                || pathIsInvalid(this.navigator, newPathToTarget, this.attackTarget);
+        savePathHash(newPathToTarget); // Сохранить краткие сведения о текущем пути (объект Path), чтобы в будущем
+        // можно было выполнить быструю проверку 'sameFailedPath()'
 
         if (pathIsInvalid) {
             /*
             Новый путь до цели недействительный - значит, цель недоступна.
             Сочетание с проверкой 'noPath' даёт ненадёжные результаты. Видимо, когда моб стоит вплотную к крайней доступной точке,
             но не может пройти дальше к цели из-за препятствия, это вся ещё не считается как 'noPath'.
-            Либо, я что-то не совсем так сделал в своём кастомном навигаторе.
              */
-//            this.failedPathFindsCount += 1;
-//            this.successfulPathFindsCount -= 1; // Кастомная логика подсчёта удачных и неудачных путей. Фантазии автора включены.
             updateReachabilityConfidence(false);
-
-//            // TODO remove debug
-//            System.out.println("No path to target!");
 
         } else {
             /*
             Цель доступна обычными способами, без ухищрений.
              */
-//            // TODO remove debug
-//            System.out.println("Process reachable state!");
-            processReachableState();
+            updateReachabilityConfidence(true);
         }
     }
 
-//    private static final float PATH_FINAL_POINT_THRESHOLD = 5.0F;
-//    private static final float PATH_FINAL_POINT_THRESHOLD = 3.0F;
-    private static final int PATH_FINAL_POINT_THRESHOLD = 4;
+    private void savePathHash(final Path path) {
+        if (path == null) {
+//            this.nullPathToEntities.add(entityID); // pointless
 
-    private static boolean pathIsInvalid(final PathNavigate navigator, final Path path, final Entity attackTarget) {
-        if (path == null || path.points == null || path.points.length == 0) {
-            return true;
+        } else {
+            this.pathToEntitiesHash.put(
+                    this.targetIDCurrent,
+                    getPathHash(path)
+            );
+//            this.nullPathToEntities.remove(entityID);
         }
+    }
 
-        final PathPoint finalPoint = path.getFinalPathPoint();
-        if (finalPoint == null) {
-            return true;
-        }
+    private int getPathHash(final Path path) {
+        return System.identityHashCode(path);
+    }
 
-//        return !isCloseEnough(finalPoint.x, attackTarget.posX)
-//                || !isCloseEnough(finalPoint.z, attackTarget.posZ)
-//                || !isCloseEnough(finalPoint.y, attackTarget.posY);
+    private boolean sameFailedPath(final Path path) {
         /*
-        Если конечная точка пути моба слишком далеко от реального положения целевого Entity
-         - значит путь недействителеен
+        Ускоренная проверка - сравнивает новый Path с предыдущим по его уникальному коду.
+        Предыдущий путь недействителен, и новый путь тот же? -> Новый путь недействителен.
          */
-        if (!isCloseEnough(finalPoint.x, attackTarget.posX)
-                || !isCloseEnough(finalPoint.z, attackTarget.posZ)
-                || !isCloseEnough(finalPoint.y, attackTarget.posY)
-        ) {
+//        final int entityID = this.attackTarget.getEntityId();
+
+        if (path == null) {
+//            if (this.nullPathToEntities.contains(entityID)) {
+//                return true;
+//            }
+            /*
+            Никакие дополнительные проверки не требуются - null это не объект, он в принципе не может быть валидным
+             */
             return true;
+
+        } else {
+            final int hash = getPathHash(path);
+            if (this.pathToEntitiesHash.get(this.targetIDCurrent) == hash) {
+                return true;
+            }
         }
 
-        // TODO копипаста ИИ копания и кастомный навигатор
-//        // TODO В будущем, удалить отладку и сделать аналогичный код для стандартного навигатора, через миксин
-//        if (!(navigator instanceof PurpleNavigateGround)) {
-//            Crash.crashGame();
-//            return true;
-//        }
-
-        /*
-        Проверка удалённости конечной точки от целевого Entity - недостаточно хороший способ.
-        Он не работает в ситуациях, когда, например, между игроком и мобом пропасть, но размером всего 1 блок.
-        В таком случае, поможет только бесконечно понижать порог срабатывания - но это костыль,
-        и некоторые валидные пути могут попасть под эту проверку.
-        Наилучшим способом будет использовать проверку, взятую из кода навигатора,
-        "Есть ли прямой путь между двумя точками"
-         */
-//        return ((PurpleNavigateGround) navigator).isDirectPathToEntity(attackTarget);
-//        return !(((PurpleNavigateGround) navigator).isDirectPathToEntity(attackTarget));
-        // TODO копипаста ИИ копания и кастомный навигатор
         return false;
     }
 
-    private static boolean isCloseEnough(final int a, final double b) {
-        return isCloseEnough(a, MathHelper.floor(b));
-    }
-
-    private static boolean isCloseEnough(final int a, final int b) {
-        return Math.abs(a - b) <= PATH_FINAL_POINT_THRESHOLD;
+    private static boolean pathIsInvalid(final PathNavigate navigator, final Path path, final Entity attackTarget) {
+        return ValidPath.pathIsInvalid(navigator, path, attackTarget);
     }
 
     /*
     Особый подход к работе с моим кастомным навигатором
      */
     private Path getPathToTarget() {
-        final PathNavigate nav = this.mob.getNavigator();
         final @Nullable Path pathToTarget;
-        final @Nonnull EntityLivingBase attackTarget = this.mob.getAttackTarget();
 
-        if (isCustomNavigator(nav)) {
-            pathToTarget = ((PurpleNavigateGround) nav).getPathToEntityLiving_Lazy(attackTarget);
+//        // TODO pointless check?
+//        if (attackTarget == null || !attackTarget.isEntityAlive()) {
+//            return null;
+//        }
+
+        if (this.customNavigator != null) {
+            /*
+            Получить путь до текущей цели из кэша
+             */
+            pathToTarget = this.customNavigator.getCachedPathWithoutNewCall(this.attackTarget);
 
         } else {
-            pathToTarget = nav.getPathToEntityLiving(attackTarget);
+            pathToTarget = this.navigator.getPathToEntityLiving(this.attackTarget);
         }
 
         return pathToTarget;
     }
 
-    private static boolean isCustomNavigator(final PathNavigate nav) {
-        return nav instanceof PurpleNavigateGround;
-    }
-
-    private void unreachableAction() {
-        targetIsUnreachable();
-        // TODO другие действия, например - переключить цель для атаки на другого моба,
-        //  выполнить какие-нибудь особые ИИ задачи
-        giveUpPathFinding();
-    }
-
-    private void giveUpPathFinding() {
-        /*
-        Обращение к навигатору выполняется в ReachTaskSelectionLogic
-         */
-//        targetIsUnreachable();
-        resetAllCounters();
-    }
-
-    private void processReachableState() {
-//        this.successfulPathFindsCount += 1;
-//        if (this.successfulPathFindsCount >= this.successfulPathFindsToReduceUnreachableCount) {
-//            resetSuccessfulPathFindsCount();
-//            if (this.failedPathFindsCount > 0) {
-//                this.failedPathFindsCount -= 1;
-//            }
-//        }
-        updateReachabilityConfidence(true);
-    }
-
-    private void targetIsUnreachable() {
-        this.targetUnreachable = true;
-        resetSuccessfulPathFindsCount();
-    }
-
-    private void targetIsReachable() {
-        // TODO remove debug
-        System.out.println("Target is reachable");
-        this.targetUnreachable = false;
-    }
-
-    private void resetAllCounters() {
-        resetSuccessfulPathFindsCount();
-//        this.failedPathFindsCount = 0;
-    }
-
-    @Deprecated
-    private void resetSuccessfulPathFindsCount() {
-//        this.successfulPathFindsCount = 0;
-    }
-
-    private void resetTimer() {
-        this.timer = 0;
-    }
-
-    private void resetTargetState() {
-        targetIsReachable();
-        resetAllCounters();
-        resetTimer();
-        resetReachabilityConfidence();
-    }
-
-    public boolean isUnreachable() {
-        return this.targetUnreachable;
-    }
 
     protected void updateReachabilityConfidence(final boolean success) {
         if (success) {
@@ -622,94 +575,415 @@ public class AdvancedReachingAI extends EntityAIBase {
     }
 
     protected void updateReachabilityConfidence(final float amount) {
-        this.reachabilityConfidence += amount;
-        this.reachabilityConfidence = MathHelper.clamp(
-                this.reachabilityConfidence,
+        updateReachabilityConfidence(this.targetIDCurrent, amount);
+    }
+
+    protected void updateReachabilityConfidence(final int entityID, final float amount) {
+        float newConfidence = this.getReachabilityConfidence(entityID) + amount;
+        if (isTargetUnreliable(entityID)) {
+            /*
+            "Ненадёжный" означает - это существо было целью для атаки раньше, но потом цель атаки сменилась.
+            И вот, это существо снова стало целью для атаки моба, спустя некоторое время.
+            За этот промежуток времени, цель могла передвинуться, а значит - нужно добавить penalty,
+            который вынудит провести ещё одну дополнительную проверку.
+            То есть - в крайнем случае, будет хотя бы одна проверка,
+            даже если до этого у существа был очень низкий confidence.
+             */
+            newConfidence += getUnreliablePenalty();
+            notUnreliable(entityID);
+        }
+        newConfidence = MathHelper.clamp(
+                newConfidence,
                 confidence_min, confidence_max
+        );
+        setReachabilityConfidence(entityID, newConfidence);
+    }
+
+    protected void resetReachabilityConfidence(final int entityID) {
+        setReachabilityConfidence(entityID, confidence_default);
+    }
+
+    protected float getReachabilityConfidence(final int entityID) {
+//        return reachabilityConfidenceMap.get(entityID);
+        if (this.reachabilityConfidenceMap.containsKey(entityID)) {
+            return this.reachabilityConfidenceMap.get(entityID);
+
+        } else {
+            return confidence_default;
+        }
+    }
+
+    private void setReachabilityConfidence(final int entityID, final float newConfidence) {
+        this.reachabilityConfidenceMap.put(entityID, newConfidence);
+    }
+
+    public boolean isConfidenceFailed(final int entityID) {
+        return this.getReachabilityConfidence(entityID) <= confidence_to_fail;
+    }
+
+
+    private void updateReachabilityState() {
+        updateReachabilityState(this.targetIDCurrent);
+    }
+
+    private void updateReachabilityState(final int entityID) {
+        if (isConfidenceFailed(entityID)) {
+            markUnreachable();
+        } else {
+            markReachable();
+        }
+    }
+
+    private void markUnreachable() {
+//        // TODO remove debug
+//        System.out.println("Mark unreachable");
+        /*
+        Вся логика по назначению мобу продвинутых способов достижения
+        выполняется в классе ReachTaskSelectionLogic (вызов его метода из updateTask()).
+         */
+//        this.reachabilityState = ReachabilityState.UNREACHABLE;
+        this.reachabilityStateMap.put(
+                this.targetIDCurrent,
+                ReachabilityState.UNREACHABLE.getByteValue()
         );
     }
 
-    protected void resetReachabilityConfidence() {
-        this.reachabilityConfidence = 0.0F;
+    private void markReachable() {
+        this.reachabilityStateMap.put(
+                this.targetIDCurrent,
+                ReachabilityState.REACHABLE.getByteValue()
+        );
     }
 
-    public boolean isConfidenceFailed() {
-        return this.reachabilityConfidence <= confidence_to_fail;
+    private void resetReachabilityState(final int entityID) {
+        this.reachabilityStateMap.put(
+                entityID,
+                ReachabilityState.defaultState().getByteValue()
+        );
     }
 
-    protected void callNormalPathToEntityCheck(EntityLivingBase target) {
-        final PathNavigate navigator = this.mob.getNavigator();
+    public boolean isUnreachable() {
+        return isUnreachable(this.targetIDCurrent);
+    }
 
-        if (CustomNavigatorCheck.isCustomNavigator(navigator)) {
-            /*
-            Особый метод для особого навигатора - чтобы исключить логику копания на этот раз
-             */
-            ((ICustomNavigator) navigator).callPathToEntity_ReachingNormal(
-                    target,
-                    path -> processNormalPath(target, path), // Callback, т.к. асинхронная работа возможна
-                    path -> {}
+    public boolean isUnreachable(final int entityID) {
+        if (this.reachabilityStateMap.containsKey(entityID)) {
+            return this.reachabilityStateMap.get(entityID) == ReachabilityState.UNREACHABLE.getByteValue();
+
+        } else {
+            return false;
+        }
+    }
+
+
+    private void updateTargetID() {
+        // TODO Это происходит, несмотря на то что shouldContinueExecuting() выполняется каждый тик, и, по идее,
+        //  должен предотвращать такие проблемы
+        if (this.attackTarget == null) {
+            return;
+        }
+
+        this.targetIDPrevious = this.targetIDCurrent;
+        this.targetIDCurrent = this.attackTarget.getEntityId();
+
+        if (!isSameTarget()) {
+            resetAsyncWaitingOnTargetChange();
+        }
+    }
+
+    private void resetAsyncWaitingOnTargetChange() {
+        if (this.waitForAsyncReachingCheck) {
+            this.asyncReachingResultForDifferentEntity = true;
+        }
+    }
+
+    private void initStoragesIfRequired() {
+        if (this.targetIDCurrent == INVALID_TARGET_ID) {
+            return;
+        }
+
+        if (!this.reachabilityStateMap.containsKey(this.targetIDCurrent)) {
+            this.reachabilityStateMap.put(
+                    this.targetIDCurrent,
+                    ReachabilityState.defaultState().getByteValue()
+            );
+        }
+
+        if (!this.reachabilityConfidenceMap.containsKey(this.targetIDCurrent)) {
+            this.reachabilityConfidenceMap.put(
+                    this.targetIDCurrent,
+                    confidence_default
+            );
+        }
+    }
+
+    private boolean isSameTarget() {
+//        if (this.attackTarget == null) {
+//            return false;
+//        }
+//        if (this.targetIDPrevious == INVALID_TARGET_ID) {
+//            return false;
+//        }
+//
+//        return this.attackTarget.getEntityId() == this.targetIDPrevious;
+
+//        return this.targetIDCurrent == this.targetIDPrevious;
+        if (this.targetIDCurrent != INVALID_TARGET_ID && this.targetIDPrevious == INVALID_TARGET_ID) {
+            return true;
+        }
+        return this.targetIDCurrent == this.targetIDPrevious;
+    }
+
+    private void onTargetChange() {
+//       resetReachabilityConfidence(this.targetIDPrevious);
+//       resetReachabilityState(this.targetIDPrevious);
+
+        markUnreliable(this.targetIDPrevious);
+    }
+
+    private void markUnreliable(final int entityID) {
+        if (entityID == INVALID_TARGET_ID) {
+            return;
+        }
+        this.unreliableEntities.add(entityID);
+    }
+
+    private void notUnreliable(final int entityID) {
+        this.unreliableEntities.remove(entityID);
+    }
+
+    private boolean isTargetUnreliable(final int entityID) {
+        return this.unreliableEntities.contains(entityID);
+    }
+
+    private float getUnreliablePenalty() {
+        return confidence_decrease;
+    }
+
+
+    private boolean isReachingAlreadyProcessed() {
+        return this.entitiesWithReachingAlreadyProcessed.contains(this.targetIDCurrent);
+    }
+
+    private void markReachingAlreadyProcessed() {
+        if (this.targetIDCurrent == INVALID_TARGET_ID) {
+            return;
+        }
+        this.entitiesWithReachingAlreadyProcessed.add(this.targetIDCurrent);
+    }
+
+    private void setUnreachableTag() {
+        setUnreachableTag(this.targetIDCurrent);
+    }
+
+    private void setUnreachableTag(final int entityID) {
+        setReachableStateToTag(entityID, ReachabilityState.UNREACHABLE);
+    }
+
+    private void setReachableStateToTag(final int entityID, final ReachabilityState state) {
+        final NBTTagCompound tag = getTargetsReachingStateTag();
+        tag.setByte(
+                nbtKeyFromEntityID(entityID),
+                state.getByteValue()
+        );
+    }
+
+    private NBTTagCompound getTargetsReachingStateTag() {
+        if (this.entity.getEntityData().hasKey(TARGETS_REACHING_STATE)) {
+            return this.entity.getEntityData().getCompoundTag(TARGETS_REACHING_STATE);
+
+        } else {
+            NBTTagCompound tag = new NBTTagCompound();
+            this.entity.getEntityData().setTag(TARGETS_REACHING_STATE, tag);
+            return tag;
+        }
+    }
+
+    private boolean unreachableStateTagForEntityAlreadyExist() {
+        return unreachableStateTagForEntityAlreadyExist(this.targetIDCurrent);
+    }
+
+    private boolean unreachableStateTagForEntityAlreadyExist(final int entityID) {
+        return stateTagForEntityAlreadyExist(entityID, ReachabilityState.UNREACHABLE);
+    }
+
+    private boolean stateTagForEntityAlreadyExist(final int entityID, final ReachabilityState state) {
+        final NBTTagCompound tag = getTargetsReachingStateTag();
+        if (hasEntity(tag, entityID)) {
+            if (tag.getByte(nbtKeyFromEntityID(entityID)) == state.getByteValue()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private boolean hasEntity(final NBTTagCompound tag, final int entityID) { // TODO NBT utility class
+        for (final String key : tag.getKeySet()) {
+            if (key.equals(nbtKeyFromEntityID(entityID))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static String nbtKeyFromEntityID(final int entityID) { // TODO NBT utility class
+        return String.valueOf(entityID);
+    }
+
+
+    private void targetStillUnavailable() {
+        // TODO
+        // TODO Моб выбирает другого моба поблизости как цель для атаки
+    }
+
+
+    private void tryToFindNormalPath() {
+//        // TODO remove debug
+//        System.out.println("tryToFindNormalPath...");
+        if (this.customNavigator != null) {
+            this.customNavigator.callPathToEntity_ReachingNormal(
+                    this.attackTarget,
+                    this::tryToFindNormalPath,
+                    null
             );
 
         } else {
-            /*
-            Обычный навигатор - логика копания недоступна, значит - обычный метод
-             */
-            Path normalPath = navigator.getPathToEntityLiving(target);
-            processNormalPath(target, normalPath); // Обычный вызов, т.к. обычный навигатор работает в основном потоке
+            @Nullable Path normalPathToTarget = this.navigator.getPathToEntityLiving(this.attackTarget);
+            tryToFindNormalPath(normalPathToTarget);
         }
     }
 
-    private void processNormalPath(EntityLivingBase target, Path p) {
-        // TODO remove debug
-        System.out.println("processNormalPath...");
-        final ExtendedPath path = (ExtendedPath) p;
-        if (path != null && path.getPathPoints() != null && path.getPathPoints().length > 0) {
+    private void tryToFindNormalPath(Path path) {
+//        // TODO remove debug
+//        printDebug(path);
 
-            ExtendedPathPoint lastPoint = path.getFinalPathPoint_Extended();
-            if (lastPoint != null) {
+        tryToFindNormalPath(
+                pathIsInvalid(this.navigator, path, this.attackTarget),
+                path
+        );
+    }
 
-                // TODO remove debug
-                System.out.println("hmmm...");
+    // TODO remove debug
+    public void printDebug(Path path) {
+        if (path != null) {
+            System.out.println("Path: " + path
+                    + "Index/Length: " + path.getCurrentPathIndex() + "/" + path.getCurrentPathLength()
+                    + " Final PathPoint: " + path.getFinalPathPoint()
+                    + " Distance from finish to the attack target: " + this.attackTarget.getDistance(
+                            path.getFinalPathPoint().x,path.getFinalPathPoint().y, path.getFinalPathPoint().z
+                    )
+                    + " Occupied nodes: " + printOccupiedNodes(path)
+            );
+        } else {
+            System.out.println("Path is null!");
+        }
+    }
 
-                AsyncBlockPosPool.AnotherPooledMutableBlockPos pos = AsyncBlockPosPool.retain(
-                        lastPoint.x, lastPoint.y, lastPoint.z
-                );
-                if (target.getDistanceSq(pos) <= 4) {
+    // TODO remove debug
+    private static String printOccupiedNodes(Path path) {
+        StringBuilder string = new StringBuilder();
 
-                    // TODO remove debug
-                    System.out.println("Normal path (not advanced) is valid!");
+        if (!(path instanceof ExtendedPath)) {
+            Crash.crashGame();
+            return null;
 
-                    targetIsReachable();
-                    resetUnreachableTargetFlag();
-                    disableAdvancedReaching();
+        } else {
+            ExtendedPath extendedPath = (ExtendedPath) path;
+            IBlockAccess blockAccess = WorldLoadEventHandler.getWorldImitation(
+                    DimensionManager.getWorld(0)
+            );
 
-                    this.mob.getNavigator().setPath(path, this.mob.getAIMoveSpeed());
-
+            for (ExtendedPathPoint point : extendedPath.getPathPoints()) {
+                IBlockState blockState = blockAccess.getBlockState(new BlockPos(point.x, point.y, point.z));
+//                if (blockState.getMaterial().blocksMovement()) {
+                if (!blockState.getBlock().isPassable(
+                        DimensionManager.getWorld(0),
+                        new BlockPos(point.x, point.y, point.z))
+                ) {
+                    string.append(new BlockPos(point.x, point.y, point.z))
+                            .append(" = ")
+                            .append(blockState.getBlock().getRegistryName().toString())
+                            .append(",,,   ");
                 }
-                // TODO remove debug
-                else {
-                    System.out.println("Nope! Distance from final PathPoint to the target entity: " + target.getDistanceSq(pos));
-                    target.world.getMinecraftServer().addScheduledTask(() -> {
-                        target.attemptTeleport(pos.getX(), pos.getY(), pos.getZ());
-                    });
-                }
-                AsyncBlockPosPool.release(pos);
             }
         }
+
+        return string.toString();
     }
 
-    private void disableAdvancedReaching() {
-        /*
-        Отключить продвинутое достижение пути, как только проверка убедится, что обычный путь к цели валидный.
-        Не все продвинутые способы достижения подойдут сюда. Например - езда верхом на попугае должна остаться (иначе моб упадёт),
-        а вот копание нужно отключить.
-         */
-        PathNavigate nav = this.mob.getNavigator();
-        if (CustomNavigatorCheck.isCustomNavigator(nav)) {
-            ICustomNavigator custom = (ICustomNavigator) nav;
-            custom.disableDiggingMode();
-            custom.updatePathAfterDiggingPermission();
+    private void tryToFindNormalPath(boolean pathIsInvalid, Path path) {
+//        // TODO remove debug
+//        System.out.println("tryToFindNormalPath. Path is invalid? " + pathIsInvalid);
+
+        if (pathIsInvalid) {
+            // Ничего не делать
+
+        } else {
+            // Убрать продвинутые способы достижения
+            disableAdvancedReachingForAllMethods();
+//            // TODO remove debug
+//            System.out.println("Path was: " + this.navigator.getPath());
+            // Установить уже построенный путь в навигатор моба, чтобы не пересчитывать лишний раз
+            this.navigator.setPath(path, this.entity.getAIMoveSpeed());
+//            // TODO remove debug
+//            System.out.println("Path now: " + this.navigator.getPath());
+//            System.out.println("Attack target: " + this.entity.getAttackTarget());
+//            if (lawfulEntityAsTarget(this.attackTarget)) {
+//                this.entity.setAttackTarget(this.attackTarget);
+//            }
         }
-        // TODO ещё способы достижения
+    }
+
+    private void disableAdvancedReachingForAllMethods() {
+//        // TODO remove debug
+//        System.out.println("disableAdvancedReachingForAllMethods");
+
+        for (final IReachingMethod method : this.reachingAIs) {
+//            // TODO remove debug
+//            System.out.println("Method: " + method + " turned off");
+            method.stopAdvancedReaching();
+        }
+
+//        this.resetOnNextTick_ServerSync();
+        this.entity.getNavigator().clearPath();
+        this.server.addScheduledTask(() -> {
+            TaskReseter.resetThisTasks(
+                    this.entity,
+//                    new Class[]{this.getClass(), EntityAIZombieAttack.class},
+                    new Class[]{this.getClass()},
+                    true,
+                    true
+            );
+        });
+    }
+
+    public void markMethodAsTurnedOff(final IReachingMethod method) {
+//        // TODO remove debug
+//        System.out.println("Turned off - " + method);
+        markMethodAsTurnedOff(method.getVariant());
+    }
+
+    public void markMethodAsTurnedOff(final EnumReachTargetAI method) {
+        this.turnedOffMethods.add(method);
+    }
+
+    private void turnOnMethod(final EnumReachTargetAI method) {
+        this.turnedOffMethods.remove(method);
+    }
+
+
+    private void clearAllStructuresForEntity(final int entityID) {
+        this.reachabilityConfidenceMap.remove(entityID);
+        this.pathToEntitiesHash.remove(entityID);
+        this.reachabilityStateMap.remove(entityID);
+        this.unreliableEntities.remove(entityID);
+        this.entitiesWithReachingAlreadyProcessed.remove(entityID);
+    }
+
+    private void resetTargetIDs() {
+        this.targetIDCurrent = INVALID_TARGET_ID;
+        this.targetIDPrevious = INVALID_TARGET_ID;
     }
 }

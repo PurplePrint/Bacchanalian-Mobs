@@ -1,7 +1,6 @@
 package com.purplerupter.bacchanalianmobs.breakblocks_new.main;
 
-import com.purplerupter.bacchanalianmobs.breakblocks.ai.EntityAIBlockBreaking;
-import com.purplerupter.bacchanalianmobs.breakblocks_new.new2.SequencedDiggingAI;
+import com.purplerupter.bacchanalianmobs.breakblocks.ai.EntityAIDigging;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.ai.EntityAITasks;
 
@@ -17,8 +16,8 @@ public class IsDiggingRightNow {
 //        }
 
         for (final EntityAITasks.EntityAITaskEntry entry : mob.tasks.taskEntries) {
-            if (entry.action instanceof EntityAIBlockBreaking) {
-                final EntityAIBlockBreaking diggingAI = (EntityAIBlockBreaking) entry.action;
+            if (entry.action instanceof EntityAIDigging) {
+                final EntityAIDigging diggingAI = (EntityAIDigging) entry.action;
                 if (diggingAI.isDiggingRightNow()) {
                     return true;
                 }

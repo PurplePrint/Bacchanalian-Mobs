@@ -19,6 +19,8 @@ import javax.annotation.Nullable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 
+import static com.purplerupter.bacchanalianmobs.BacchanalianMobs.debug;
+
 public class ChunkSnapshotProvider implements ICustomWorldClass {
 
     private final WorldImitation worldImitation;
@@ -121,10 +123,9 @@ public class ChunkSnapshotProvider implements ICustomWorldClass {
                 }
 
                 if (normalChunk == null) {
-                    System.err.println("Unable to provide chunk at coordinates: " + x + ", " + z);
-                    if (CommonConfig.debugCrashGame) {
-                        Crash.crashGame();
-                    }
+//                    System.err.println("Unable to provide chunk at coordinates: " + x + ", " + z);
+                    if (debug) { System.err.println("Unable to provide chunk at coordinates: " + x + ", " + z); }
+                    Crash.crashGameIfAllowed();
                     return null;
                 }
 

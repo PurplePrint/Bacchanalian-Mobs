@@ -3,6 +3,8 @@ package com.purplerupter.bacchanalianmobs.aaalib.cache.data.world;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.data.entity.CachedEntityData;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.data.entity.CachedPlayerData;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.data.world.main.ICustomWorldClass;
+import com.purplerupter.bacchanalianmobs.aaalib.provider.world.ChunkDataProvider;
+import com.purplerupter.bacchanalianmobs.aaalib.provider.world.EBSDataProvider;
 import com.purplerupter.bacchanalianmobs.etc.CommonConfig;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.data.world.main.LocalSnapshotRelatedData;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.manager.main.EnumUpdateFrequencyMode;
@@ -40,7 +42,7 @@ import java.util.stream.Collectors;
 
 import static com.purplerupter.bacchanalianmobs.aaalib.util.nbt.PlayerTag.getPersistent;
 
-public class ChunkSnapshot extends LocalSnapshotRelatedData implements ICustomWorldClass {
+public class ChunkSnapshot extends LocalSnapshotRelatedData implements ICustomWorldClass, ChunkDataProvider {
 
 //    private static final Logger LOGGER = LogManager.getLogger();
     public static final ExtendedBlockStorageSnapshot NULL_BLOCK_STORAGE = null;
@@ -115,9 +117,7 @@ public class ChunkSnapshot extends LocalSnapshotRelatedData implements ICustomWo
     ) {
         if (chunkIn == null) {
             System.err.println("Input chunk is null!");
-            if (CommonConfig.debugCrashGame) {
-                Crash.crashGame();
-            }
+            Crash.crashGameIfAllowed();
             return null;
         }
 
@@ -164,9 +164,11 @@ public class ChunkSnapshot extends LocalSnapshotRelatedData implements ICustomWo
 
     public ExtendedBlockStorageSnapshot[] getBlockStorageArray()
     {
-        synchronized (this.storageArrays) {
-            return this.storageArrays;
-        }
+        // TODO зачем замок???
+//        synchronized (this.storageArrays) {
+//            return this.storageArrays;
+//        }
+        return this.storageArrays;
     }
 
     public void updateChunkSnapshot(final Chunk original) {
@@ -792,5 +794,10 @@ public class ChunkSnapshot extends LocalSnapshotRelatedData implements ICustomWo
         return "{" + this.getClass().getSimpleName() + "} in dimension {" + this.world.dimension + "}. " +
                 "Pos by X: {" + this.x + "}, Pos by Z: {" + this.z + "}. " +
                 "Total entities: { " + this.entitiesByCollision.size() + " }.";
+    }
+
+    @Override
+    public EBSDataProvider[] getBlockStorageArray_Actual() {
+        return this.getBlockStorageArray();
     }
 }

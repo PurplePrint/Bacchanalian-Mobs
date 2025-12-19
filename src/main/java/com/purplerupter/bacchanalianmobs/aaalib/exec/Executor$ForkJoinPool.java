@@ -1,6 +1,9 @@
 package com.purplerupter.bacchanalianmobs.aaalib.exec;
 
 import com.purplerupter.bacchanalianmobs.aaalib.exec.obj.ImprovedRunnable;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.integrated.IntegratedServer;
+import net.minecraftforge.fml.common.FMLCommonHandler;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -15,7 +18,8 @@ public class Executor$ForkJoinPool implements IAsyncExecutor {
     }
 
     private static final ForkJoinPool FJ_POOL = new ForkJoinPool(
-            AsyncExecutorMain.CORE_COUNT,  // число воркеров
+//            AsyncExecutorMain.CORE_COUNT,  // число воркеров
+            AsyncExecutorMain.getThreadCount(),  // число воркеров
             ForkJoinPool.defaultForkJoinWorkerThreadFactory,
             null,
             true // asyncMode = true -> FIFO, полезно для коротких задач
@@ -28,6 +32,12 @@ public class Executor$ForkJoinPool implements IAsyncExecutor {
 
     private static final long INVALID_BATCH_TIME = Long.MIN_VALUE;
     private static long batchTime = INVALID_BATCH_TIME;
+    private static final Object batchTimeMonitor = new Object();
+    private static long getCurrentBatchTime() {
+        synchronized (batchTimeMonitor) {
+            return batchTime;
+        }
+    }
     private static Set<ImprovedRunnable> tasksToBatch = initNewBatch();
     private static final Object tasksToBatch_Lock = new Object();
 
@@ -37,12 +47,14 @@ public class Executor$ForkJoinPool implements IAsyncExecutor {
     }
 
     private static void initBatchTimeIfRequired() {
-        if (batchTime == INVALID_BATCH_TIME) {
-            batchTime = getBatchTime();
+        synchronized (batchTimeMonitor) {
+            if (batchTime == INVALID_BATCH_TIME) {
+                batchTime = initBatchTime();
+            }
         }
     }
 
-    private static long getBatchTime() {
+    private static long initBatchTime() {
         return System.currentTimeMillis();
     }
 
@@ -53,6 +65,10 @@ public class Executor$ForkJoinPool implements IAsyncExecutor {
     }
 
     private static void completeBatchIfRequired() {
+        if (isGamePaused()) {
+            return;
+        }
+
         synchronized (tasksToBatch_Lock) {
             if (tasksToBatch.size() >= ImprovedRunnable.getMaxBatchSize()) {
                 completeBatch();
@@ -60,9 +76,19 @@ public class Executor$ForkJoinPool implements IAsyncExecutor {
             }
         }
 
-        if (System.currentTimeMillis() - batchTime >= ImprovedRunnable.getMaxBatchWait()) {
+        if (System.currentTimeMillis() - getCurrentBatchTime() >= ImprovedRunnable.getMaxBatchWait()) {
             completeBatch();
             return;
+        }
+    }
+
+    private static boolean isGamePaused() {
+        if (FMLCommonHandler.instance().getSide().isClient()) {
+            IntegratedServer server = Minecraft.getMinecraft().getIntegratedServer();
+            return server != null && Minecraft.getMinecraft().isGamePaused();
+
+        } else {
+            return false;
         }
     }
 
@@ -138,11 +164,37 @@ public class Executor$ForkJoinPool implements IAsyncExecutor {
 
     @Override
     public void submitNormal(final Runnable task) {
-
+        getPool().execute(task);
     }
 
 //    @Override
 //    public <T> void submit(final Supplier<T> task) {
 //
 //    }
+
+
+    static {
+        Thread batchWatcher = new Thread(() -> {
+            while (true) {
+
+                try {
+                    // Спи меньше или равно maxBatchWait
+                    Thread.sleep(Math.max(1, ImprovedRunnable.getMaxBatchWait() / 2));
+
+                } catch (InterruptedException ignored) { }
+
+                try {
+                    completeBatchIfRequired();
+
+                } catch (Throwable t) {
+                    t.printStackTrace(); // хотя бы не теряем ошибки
+                }
+            }
+        });
+
+        batchWatcher.setDaemon(true);
+        batchWatcher.setName("Batch-Executor-Ticker");
+        batchWatcher.start();
+    }
+
 }

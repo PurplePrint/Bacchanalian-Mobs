@@ -1,11 +1,14 @@
 package com.purplerupter.bacchanalianmobs.features.general.avoidexplosions;
 
+import com.purplerupter.bacchanalianmobs.ai.TaskReseter;
+import com.purplerupter.bacchanalianmobs.aiutils.positionfinder.RunAwayPosition;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.entity.ai.RandomPositionGenerator;
+import net.minecraft.entity.monster.EntitySlime;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -15,8 +18,10 @@ import javax.annotation.Nullable;
 import static com.purplerupter.bacchanalianmobs.features.general.avoidexplosions.HandleTNT.AVOID_RADIUS;
 
 public class EntityAIRunAway extends EntityAIBase {
-    public static final int TASK_PRIORITY = 1;
-    public static final int MUTEX = TASK_PRIORITY;
+//    public static final int TASK_PRIORITY = 1;
+    public static final int TASK_PRIORITY = 0;
+//    public static final int MUTEX = TASK_PRIORITY;
+    public static final int MUTEX = 1 | 2 | 3 | 5;
 
     private final EntityLiving entity;
     private @Nullable Entity danger;
@@ -34,6 +39,10 @@ public class EntityAIRunAway extends EntityAIBase {
     // TODO remove debug
     boolean newPathAtFirstRun = true;
     private static final int interval = 10;
+
+    private static final int SAFE_DISTANCE = 9; // TODO from config
+    private static final int TIMEOUT_TICKS = 400; // TODO from config
+    private int startRunOnTick = -1;
 
     public EntityAIRunAway(final EntityLiving entity) {
         this.entity = entity;
@@ -54,6 +63,12 @@ public class EntityAIRunAway extends EntityAIBase {
             return false;
         }
 
+        if (this.entity instanceof EntitySlime) {
+            // bruh
+            // TODO иной подход к форсированному движению в сторону от опасности для слизней - у них иная навигация
+            return false;
+        }
+
         this.dangerPos = new BlockPos(this.danger);
         return this.entity.getDistanceSq(this.dangerPos) <= AVOID_RADIUS * AVOID_RADIUS;
     }
@@ -62,37 +77,41 @@ public class EntityAIRunAway extends EntityAIBase {
     public void startExecuting() {
 //        this.shouldContinueCached = true;
 
+        this.startRunOnTick = this.entity.ticksExisted;
+
+//        Vec3d runTarget = getRandomPosition();
+
+//        int bigCounter = 0;
+//        boolean exit = false;
+
+//        while (runTarget == null) {
+//
+//            while (bigCounter > ( ((int) AVOID_RADIUS) * ((int) AVOID_RADIUS) * ((int) (AVOID_RADIUS / 3)) )) {
+//
+//                runTarget = getRandomPosition();
+//                if (runTarget != null) {
+//                    exit = true;
+//                    break;
+//                }
+//                bigCounter++;
+//            }
+//
+//            if (!exit) {
+//                for (int y = ((int) AVOID_RADIUS) + 1; y <= AVOID_LIMIT; y++) {
+//                    for (int xz = ((int) AVOID_RADIUS) + 1; xz <= AVOID_LIMIT; xz++) {
+//
+//                        runTarget = getRandomPosition(xz, y);
+//                        if (runTarget != null) {
+//                            break;
+//                        }
+//
+//                    }
+//                }
+//            }
+//
+//        }
+
         Vec3d runTarget = getRandomPosition();
-
-        int bigCounter = 0;
-        boolean exit = false;
-
-        while (runTarget == null) {
-
-            while (bigCounter > ( ((int) AVOID_RADIUS) * ((int) AVOID_RADIUS) * ((int) (AVOID_RADIUS / 3)) )) {
-
-                runTarget = getRandomPosition();
-                if (runTarget != null) {
-                    exit = true;
-                    break;
-                }
-                bigCounter++;
-            }
-
-            if (!exit) {
-                for (int y = ((int) AVOID_RADIUS) + 1; y <= AVOID_LIMIT; y++) {
-                    for (int xz = ((int) AVOID_RADIUS) + 1; xz <= AVOID_LIMIT; xz++) {
-
-                        runTarget = getRandomPosition(xz, y);
-                        if (runTarget != null) {
-                            break;
-                        }
-
-                    }
-                }
-            }
-
-        }
 
         if (runTarget != null) {
 //            moveToSafe(runTarget);
@@ -102,7 +121,8 @@ public class EntityAIRunAway extends EntityAIBase {
 
         if (this.target == null) {
 //            System.out.println("Vector is null!"); // TODO remove debug
-            this.resetTask();
+//            this.resetTask();
+            this.resetTaskCorrectly();
         }
     }
 
@@ -131,13 +151,36 @@ public class EntityAIRunAway extends EntityAIBase {
                 return false;
             }
 
+            final boolean condition4 = this.danger == null;
+            if (condition4) {
+                return false;
+            }
+
+//            final boolean condition5 = this.entity.getDistanceSq(this.dangerPos) > Square.of(SAFE_DISTANCE);
+//            if (condition5) {
+//                return false;
+//            }
+
+//            final boolean condition6 = this.entity.ticksExisted - this.startRunOnTick > TIMEOUT_TICKS;
+//            if (condition6) {
+//                return false;
+//            }
+
         }
 
         return true;
     }
 
+    private void resetTaskCorrectly() {
+        TaskReseter.resetThisTasks(this.getClass(), this.entity);
+    }
+
     @Override
     public void updateTask() {
+        if (this.target == null) {
+            return;
+        }
+
         this.runTicks++;
 
         if (needNewPath()) {
@@ -203,8 +246,9 @@ public class EntityAIRunAway extends EntityAIBase {
         if (this.danger != null) {
             final Vec3d dangerPosition = this.danger.getPositionVector();
 
-            // TODO ненужный каст в EntityCreature, переделать!
-            return RandomPositionGenerator.findRandomTargetBlockAwayFrom((EntityCreature) this.entity, xz, y, dangerPosition);
+//            // TODO ненужный каст в EntityCreature, переделать!
+//            return RandomPositionGenerator.findRandomTargetBlockAwayFrom((EntityCreature) this.entity, xz, y, dangerPosition);
+            return RunAwayPosition.getRunAwayPosition(this.entity, dangerPosition, xz);
         }
 
         return null;

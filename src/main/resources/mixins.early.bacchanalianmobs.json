@@ -11,7 +11,10 @@
       "EntityLivingMixin$DataProvider",
       "EntityPlayerMixin$DataProvider",
 		"WorldMixin$DataProvider",
-		"EntityLivingMixin$AttackTarget"
+		"EntityLivingMixin$AttackTarget",
+		"ExplosionMixin",
+		"ChunkMixin$DataProvider",
+		"EBSMixin$DataProvider"
 	],
 	"server": [],
 	"client": []

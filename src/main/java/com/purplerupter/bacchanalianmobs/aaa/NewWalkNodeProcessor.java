@@ -5,7 +5,9 @@ import com.google.common.collect.Sets;
 import com.purplerupter.bacchanalianmobs.BMobsConstants;
 import com.purplerupter.bacchanalianmobs.aaalib.blockpos.AsyncBlockPosPool;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.data.world.WorldImitation;
+import com.purplerupter.bacchanalianmobs.aaalib.debug.Crash;
 import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityLivingDataProvider;
+import com.purplerupter.bacchanalianmobs.aaalib.provider.world.WorldDataProvider;
 import com.purplerupter.bacchanalianmobs.breakblocks.util.DiggingSpeed;
 import com.purplerupter.bacchanalianmobs.breakblocks.util.DiggingUtils;
 import com.purplerupter.bacchanalianmobs.etc.datastorage.CustomMobBreaking;
@@ -18,7 +20,6 @@ import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
-import net.minecraft.pathfinding.PathNodeType;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.pathfinding.WalkNodeProcessor;
 import net.minecraft.util.EnumFacing;
@@ -27,16 +28,20 @@ import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.World;
 
 import javax.annotation.Nullable;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+import static com.purplerupter.bacchanalianmobs.aiutils.utils3d.Is180Back.isStairs180Back;
+
 public class NewWalkNodeProcessor extends WalkNodeProcessor {
 
     private EntityLivingDataProvider entity;
-    private final WorldImitation worldImitation;
+    private WorldImitation worldImitation;
+    private World world; // Дублируется полем this.blockAccess в родительском классе
 
     public EntityLivingDataProvider getEntity() {
         return this.entity;
@@ -57,6 +62,33 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
     private boolean canBreakBlocks = false;
     private boolean breakableFlag = false;
 
+    // ==================== НАСТРОЙКА ЛЕСТНИЦЫ ====================
+    private static final int[][] STAIR_DELTAS_ALL = new int[][] {
+            // подъём 1:1
+            { 1, 1,  0}, { -1, 1,  0}, { 0, 1,  1}, { 0, 1, -1},
+            { 1, 1,  1}, { 1, 1, -1}, {-1, 1,  1}, {-1, 1, -1},
+            // спуск 1:1
+            { 1, -1,  0}, { -1, -1,  0}, { 0, -1,  1}, { 0, -1, -1},
+            { 1, -1,  1}, { 1, -1, -1}, {-1, -1,  1}, {-1, -1, -1}
+            // При необходимости добавь/удали направления, например для 1:2 просто замени на {±2, ±1, 0} и т.д.
+    };
+
+    private static final int[][] STAIR_DELTAS_VALID = new int[][] {
+            // подъём 1:1
+            { 1, 1,  0}, { -1, 1,  0}, { 0, 1,  1}, { 0, 1, -1},
+            // спуск 1:1
+            { 1, -1,  0}, { -1, -1,  0}, { 0, -1,  1}, { 0, -1, -1}
+    };
+
+    private static final byte ARR_X = 0;
+    private static final byte ARR_Y = 1;
+    private static final byte ARR_Z = 2;
+
+//    private static final float PENALTY_WRONG_STAIR_DIRECTION = 60.0F;
+    private static final float PENALTY_WRONG_STAIR_DIRECTION = 25.0F;
+    private static final float BONUS_ACTUAL_STAIR_DIRECTION = -10.0F; // TODO по-другому
+    // ===============================================================================
+
     public NewWalkNodeProcessor(
             final PurpleNavigateGround navigateGround,
             @Nullable final CustomMobBreaking breakingConfig,
@@ -74,6 +106,9 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
     ) {
         this.worldImitation = worldImitation;
         this.entity = entityData;
+
+//        this.blockaccess = worldImitation.getActualWorld();
+        this.blockaccess = this.world = worldImitation.getActualWorld();
 
         this.breaking = breakingConfig;
         this.diggingAlwaysEnabled = diggingAlwaysEnabled;
@@ -105,16 +140,34 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
         return this.asyncMode;
     }
 
-    private final IBlockAccess getBlockAccess() {
+    public void changeAsyncState(final boolean state) {
+        this.asyncMode = state;
+    }
+
+    private IBlockAccess getBlockAccess() {
+//        if (async()) {
+//            return this.worldImitation;
+//        } else {
+//            return this.blockaccess;
+//        }
+        return this.getWorldData();
+    }
+
+    private WorldDataProvider getWorldData() {
         if (async()) {
             return this.worldImitation;
         } else {
-            return this.blockaccess;
+            return WorldDataProvider.getProvider(this.world);
         }
     }
 
 
     public boolean isDiggingAllowed() {
+//        // TODO test
+//        if (true) {
+//            return true;
+//        }
+
         return getDiggingState();
     }
 
@@ -131,8 +184,8 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
     }
 
     public void changeDiggingState(final boolean state) {
-        // TODO remove debug
-        System.out.println("Digging now is: " + state);
+//        // TODO remove debug
+//        System.out.println("Digging now is: " + state);
         this.diggingEnabled = state;
     }
 
@@ -148,18 +201,25 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
         return this.getPathNodeTypeAAA(getBlockAccess(), x, y, z, entityLiving, this.entitySizeX, this.entitySizeY, this.entitySizeZ, this.getCanOpenDoors(), this.getCanEnterDoors());
     }
 
+    public ExtendedPathNodeType getPathNodeTypeAAA(
+            final IBlockAccess blockaccessIn, final int x, final int y, final int z, final EntityLivingDataProvider entitylivingIn,
+            int xSize, int ySize, int zSize, boolean canBreakDoorsIn, boolean canEnterDoorsIn
+    ) {
+        return getPathNodeTypeAAA(blockaccessIn, x, y, z, entitylivingIn, xSize, ySize, zSize, canBreakDoorsIn, canEnterDoorsIn, this.isDiggingAllowed());
+    }
+
     /**
      * Основной метод для получения PathNodeType
      */
     public ExtendedPathNodeType getPathNodeTypeAAA(
             final IBlockAccess blockaccessIn, final int x, final int y, final int z, final EntityLivingDataProvider entitylivingIn,
-            int xSize, int ySize, int zSize, boolean canBreakDoorsIn, boolean canEnterDoorsIn
+            int xSize, int ySize, int zSize, boolean canBreakDoorsIn, boolean canEnterDoorsIn, boolean isDiggingAllowed
     ) {
         final EnumSet<ExtendedPathNodeType> enumset = EnumSet.noneOf(ExtendedPathNodeType.class); // Множество PathNodeType
         // для всех блоков, занимаемых объёмом (хитбоксом) существа
         ExtendedPathNodeType pathnodetype = ExtendedPathNodeType.BLOCKED;
 //        double d0 = entitylivingIn.width / 2.0D;
-        final BlockPos entityPos = new BlockPos(entitylivingIn.getPosX(), entitylivingIn.getPosY(), entitylivingIn.getPosZ());
+        final BlockPos entityPos = new BlockPos(entitylivingIn.getPosX(), entitylivingIn.getPosY(), entitylivingIn.getPosZ()); // TODO pool and GC
         this.currentEntity = entitylivingIn.getActualEntity(); // Сомневаюсь, что это нужно в текущей реализации, где вместо Entity - другой объект другого класса
 
         pathnodetype = this.getPathNodeType(false, // TODO а почему false???
@@ -169,8 +229,17 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
 
         this.currentEntity = null;
 
-        if (enumset.contains(ExtendedPathNodeType.FENCE)) {
+        if (false && enumset.contains(ExtendedPathNodeType.FENCE)) {
+            /*
+            Эту логику для заборов нужно отключить - иначе, WALKABLE узлы (проходимые) в непосредственной близости от забора
+            будут считаться забором (будут непроходимыми)
+             */
+
             // Препядствие - в приоритете над остальными PathNodeType
+            // TODO remove debug
+            if (localDebug) {
+                System.out.println("EnumSet contains a " + ExtendedPathNodeType.FENCE + ", so - return " + ExtendedPathNodeType.FENCE);
+            }
             return ExtendedPathNodeType.FENCE;
 
         } else {
@@ -192,12 +261,20 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
                         isDiggingAllowed())
                 ) {
                     // Непроходимые секции - в приоритете над остальными PathNodeType
+                    // TODO remove debug
+                    if (localDebug) {
+                        System.out.println("A candidate (" + candidate + ") is impassable, so - return it");
+                    }
                     return candidate;
                 }
 
                 if (getPathPriority(entitylivingIn, candidate) >= getPathPriority(entitylivingIn, bestNearby)) {
                     // Поиск блока с самым лучшим приоритетом из всех
                     bestNearby = candidate;
+                    // TODO remove debug
+                    if (localDebug) {
+                        System.out.println("The 'best nearby' updated, now it is: " + bestNearby);
+                    }
                 }
 
                 alreadyProcessedTypes.add(candidate);
@@ -206,6 +283,10 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
             if (pathnodetype == ExtendedPathNodeType.OPEN && getPathPriority(entitylivingIn, bestNearby) == 0.0F) {
                 // Если моб находится в воздухе, но рядом с ним есть проходимые блоки - считать как воздух.
                 // По логике: "Если сухопутный моб находится в воздухе, он всё равно не в состоянии двигаться"
+                // TODO remove debug
+                if (localDebug) {
+                    System.out.println("NodeType is " + ExtendedPathNodeType.OPEN + ", and condition is passed, so return " + ExtendedPathNodeType.OPEN);
+                }
                 return ExtendedPathNodeType.OPEN;
 
             } else {
@@ -214,6 +295,10 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
                 Если есть выбор между разными PathNodeType - можно наступать на лучший из них,
                 а не на тот что непосредственно на X/Y/Z (что логично).
                  */
+                // TODO remove debug
+                if (localDebug) {
+                    System.out.println("Return the 'best nearby', it is: " + bestNearby);
+                }
                 return bestNearby;
             }
         }
@@ -250,20 +335,49 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
                             blockAccess, l, i1, j1
                     );
 
+//                    // TODO remove debug
+//                    if (pathnodetype == ExtendedPathNodeType.FENCE) {
+//                        if (this.getBlockAccess().isAirBlock(new BlockPos(x, y, z))) {
+//                            System.out.println("Origin pos: " + new BlockPos(x, y, z) + " || Shifted pos: " + new BlockPos(l, i1, j1));
+//                            Crash.crashGame();
+//                        }
+//                    }
+
+                    // TODO remove debug
+                    if (localDebug) {
+                        System.out.println("NodeType at X/Y/Z iteration " + i + ", " + j + ", " + k + " is: " + pathnodetype);
+                    }
+
                     if (pathnodetype == ExtendedPathNodeType.DOOR_WOOD_CLOSED && canOpenDoorsIn && canEnterDoorsIn) {
+                        // TODO remove debug
+                        if (localDebug) {
+                            System.out.println("Convert to " + ExtendedPathNodeType.WALKABLE);
+                        }
                         pathnodetype = ExtendedPathNodeType.WALKABLE;
                     }
 
                     if (pathnodetype == ExtendedPathNodeType.DOOR_OPEN && !canEnterDoorsIn) {
+                        // TODO remove debug
+                        if (localDebug) {
+                            System.out.println("Convert to " + ExtendedPathNodeType.BLOCKED);
+                        }
                         pathnodetype = ExtendedPathNodeType.BLOCKED;
                     }
 
                     if (pathnodetype == ExtendedPathNodeType.RAIL && !(blockAccess.getBlockState(entityBlockPos).getBlock() instanceof BlockRailBase) && !(blockAccess.getBlockState(entityBlockPos.down()).getBlock() instanceof BlockRailBase)) {
+                        // TODO remove debug
+                        if (localDebug) {
+                            System.out.println("Convert to " + ExtendedPathNodeType.FENCE);
+                        }
                         pathnodetype = ExtendedPathNodeType.FENCE;
                     }
 
                     if (i == 0 && j == 0 && k == 0) {
                         // Устанавливает настоящий PathNodeType для блока, с которого и начался перебор (центр моба, смещение равно нулю на всех осях)
+                        // TODO remove debug
+                        if (localDebug) {
+                            System.out.println("Current NodeType is " + pathnodetype);
+                        }
                         current = pathnodetype;
                     }
 
@@ -272,6 +386,10 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
             }
         }
 
+        // TODO remove debug
+        if (localDebug) {
+            System.out.println("Returned NodeType is: " + current);
+        }
         return current;
     }
 
@@ -286,19 +404,33 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
 //            final @Nullable IncapsulatedNodeType capsule,
             final IBlockAccess blockaccessIn, final int x, final int y, final int z
     ) {
-//        PathNodeType pathnodetype = this.getExtendedPathNodeTypeRaw(blockaccessIn, x, y, z);
-        ExtendedPathNodeType pathnodetype = this.getExtendedPathNodeTypeRaw(blockaccessIn, x, y, z);
+//        PathNodeType pathNodeType = this.getExtendedPathNodeTypeRaw(blockaccessIn, x, y, z);
+        ExtendedPathNodeType pathNodeType = this.getExtendedPathNodeTypeRaw(blockaccessIn, x, y, z);
+        // TODO remove debug
+        BlockPos aaa = new BlockPos(x, y, z);
+        if (this.getBlockAccess().getBlockState(aaa).getMaterial() == Material.AIR && false) {
+            System.out.println("BlockPos: " + aaa + " || NodeType: " + pathNodeType);
+        }
 
         if (diggingMode) {
-            if (pathnodetype.isBarrier()) {
+            if (pathNodeType.isBarrier()) {
+
+                // TODO remove debug
+                if (localDebug) {
+                    System.out.println(pathNodeType + " is a barrier!");
+                }
 
                 // TODO переделать если потребуется (я думаю да)
 //                if (capsule != null) {
-//                    capsule.setType(pathnodetype);
+//                    capsule.setType(pathNodeType);
 //                }
 //                return ExtendedPathNodeType.getDiggingNodeType(timeToDestroy, hasTool);
                 final ExtendedPathNodeType type = ExtendedPathNodeType.getDiggingNodeType(timeToDestroy, hasTool);
-                type.setNormalNodeType(pathnodetype);
+                type.setNormalNodeType(pathNodeType);
+                // TODO remove debug
+                if (localDebug) {
+                    System.out.println("returned NodeType: " + type + " (and the 'normal' NodeType in the field - " + type.getNormalNodeType() + ")");
+                }
                 return type;
 
             }
@@ -308,31 +440,52 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
         'y' - это реальная Y-координата узла плюс смещение внутри хитбокса моба.
         То есть - проверка предотвращает уход ниже границы мира... ОК.
          */
-        if (pathnodetype == ExtendedPathNodeType.OPEN && y >= 1) {
+        if (pathNodeType == ExtendedPathNodeType.OPEN && y >= 1) {
             /*
             Получить блок под узлом (уровень земли). Если на этом блоке можно стоять - узел считается проходимым
              */
+            // TODO remove debug
+            if (localDebug) {
+                System.out.println("NodeType before replace: " + pathNodeType);
+            }
             final Block block = blockaccessIn.getBlockState(new BlockPos(x, y - 1, z)).getBlock();
-            final ExtendedPathNodeType pathnodetypeBelow = this.getExtendedPathNodeTypeRaw(blockaccessIn, x, y - 1, z);
-            pathnodetype = pathnodetypeBelow != ExtendedPathNodeType.WALKABLE && pathnodetypeBelow != ExtendedPathNodeType.OPEN
-                    && pathnodetypeBelow != ExtendedPathNodeType.WATER && pathnodetypeBelow != ExtendedPathNodeType.LAVA
+            final ExtendedPathNodeType pathNodeTypeBelow = this.getExtendedPathNodeTypeRaw(blockaccessIn, x, y - 1, z);
+            // TODO remove debug
+            BlockPos bbb = new BlockPos(x, y, z);
+            if (this.getBlockAccess().getBlockState(bbb).getMaterial() == Material.AIR && false) {
+                System.out.println("BlockPos: " + bbb + " || NodeType: " + pathNodeType);
+            }
+            // TODO remove debug
+            if (localDebug) {
+                System.out.println("NodeType below is: " + pathNodeTypeBelow);
+            }
+            pathNodeType = pathNodeTypeBelow != ExtendedPathNodeType.WALKABLE && pathNodeTypeBelow != ExtendedPathNodeType.OPEN
+                    && pathNodeTypeBelow != ExtendedPathNodeType.WATER && pathNodeTypeBelow != ExtendedPathNodeType.LAVA
                     ? ExtendedPathNodeType.WALKABLE
                     : ExtendedPathNodeType.OPEN;
-
-            if (pathnodetypeBelow == ExtendedPathNodeType.DAMAGE_FIRE || block == Blocks.MAGMA) {
-                pathnodetype = ExtendedPathNodeType.DAMAGE_FIRE;
+            // TODO remove debug
+            if (localDebug) {
+                System.out.println("NodeType after replace: " + pathNodeType);
             }
 
-            if (pathnodetypeBelow == ExtendedPathNodeType.DAMAGE_CACTUS) {
-                pathnodetype = ExtendedPathNodeType.DAMAGE_CACTUS;
+            if (pathNodeTypeBelow == ExtendedPathNodeType.DAMAGE_FIRE || block == Blocks.MAGMA) {
+                pathNodeType = ExtendedPathNodeType.DAMAGE_FIRE;
             }
 
-            if (pathnodetypeBelow == ExtendedPathNodeType.DAMAGE_OTHER)
-                pathnodetype = ExtendedPathNodeType.DAMAGE_OTHER;
+            if (pathNodeTypeBelow == ExtendedPathNodeType.DAMAGE_CACTUS) {
+                pathNodeType = ExtendedPathNodeType.DAMAGE_CACTUS;
+            }
+
+            if (pathNodeTypeBelow == ExtendedPathNodeType.DAMAGE_OTHER)
+                pathNodeType = ExtendedPathNodeType.DAMAGE_OTHER;
         }
 
-        pathnodetype = this.checkNeighborBlocksAAA(blockaccessIn, x, y, z, pathnodetype);
-        return pathnodetype;
+        pathNodeType = this.checkNeighborBlocksAAA(blockaccessIn, x, y, z, pathNodeType);
+        // TODO remove debug
+        if (localDebug) {
+            System.out.println("returned NodeType: " + pathNodeType + " (and the 'normal' NodeType in the field - " + pathNodeType.getNormalNodeType() + ")");
+        }
+        return pathNodeType;
     }
 
     /**
@@ -380,37 +533,62 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
         int index = 0;
         int effectiveStepHeight = 0;
         final ExtendedPathNodeType nodeTypeAbove = this.getPathNodeType(this.entity, currentPoint.x, currentPoint.y + 1, currentPoint.z);
+        // TODO remove debug
+        if (localDebug) {
+            System.out.println("NodeType above is: " + nodeTypeAbove);
+        }
 
 //        if (this.entity.getPathPriority(nodeTypeAbove) >= 0.0F) {
         if (getPathPriority(this.entity, nodeTypeAbove) >= 0.0F) {
             effectiveStepHeight = MathHelper.floor(Math.max(1.0F, this.entity.getStepHeight()));
         }
 
-        BlockPos groundLevelForCurrent = (new BlockPos(currentPoint.x, currentPoint.y, currentPoint.z)).down();
+//        BlockPos groundLevelForCurrent = (new BlockPos(currentPoint.x, currentPoint.y, currentPoint.z)).down();
+        BlockPos groundLevelForCurrent = new BlockPos(currentPoint.x, currentPoint.y - 1, currentPoint.z);
         double physicalGroundHeight = currentPoint.y - (1.0D - getBlockAccess().getBlockState(groundLevelForCurrent).getBoundingBox(getBlockAccess(), groundLevelForCurrent).maxY);
 
         ExtendedPathPoint south = this.getSafePoint(currentPoint.x, currentPoint.y, currentPoint.z + 1, effectiveStepHeight, physicalGroundHeight, EnumFacing.SOUTH);
+        // TODO remove debug
+        if (localDebug) {
+            System.out.println("South: " + south);
+        }
         ExtendedPathPoint west = this.getSafePoint(currentPoint.x - 1, currentPoint.y, currentPoint.z, effectiveStepHeight, physicalGroundHeight, EnumFacing.WEST);
+        // TODO remove debug
+        if (localDebug) {
+            System.out.println("West: " + west);
+        }
         ExtendedPathPoint east = this.getSafePoint(currentPoint.x + 1, currentPoint.y, currentPoint.z, effectiveStepHeight, physicalGroundHeight, EnumFacing.EAST);
+        // TODO remove debug
+        if (localDebug) {
+            System.out.println("East: " + east);
+        }
         ExtendedPathPoint north = this.getSafePoint(currentPoint.x, currentPoint.y, currentPoint.z - 1, effectiveStepHeight, physicalGroundHeight, EnumFacing.NORTH);
+        // TODO remove debug
+        if (localDebug) {
+            System.out.println("North: " + north);
+        }
 
         // TODO отдельное разрешение на лестницы
         ExtendedPathPoint ladderUp = this.openPoint(currentPoint.x, currentPoint.y + 1, currentPoint.z);
         ExtendedPathPoint ladderDown = this.openPoint(currentPoint.x, currentPoint.y - 1, currentPoint.z);
 
-        if (south != null && !south.visited && south.distanceTo(targetPoint) < maxDistance) {
+//        if (south != null && !south.visited && south.distanceTo(targetPoint) < maxDistance) {
+        if (addPointCondition(south, targetPoint, maxDistance)) {
             pathOptions[index++] = south;
         }
 
-        if (west != null && !west.visited && west.distanceTo(targetPoint) < maxDistance) {
+//        if (west != null && !west.visited && west.distanceTo(targetPoint) < maxDistance) {
+        if (addPointCondition(west, targetPoint, maxDistance)) {
             pathOptions[index++] = west;
         }
 
-        if (east != null && !east.visited && east.distanceTo(targetPoint) < maxDistance) {
+//        if (east != null && !east.visited && east.distanceTo(targetPoint) < maxDistance) {
+        if (addPointCondition(east, targetPoint, maxDistance)) {
             pathOptions[index++] = east;
         }
 
-        if (north != null && !north.visited && north.distanceTo(targetPoint) < maxDistance) {
+//        if (north != null && !north.visited && north.distanceTo(targetPoint) < maxDistance) {
+        if (addPointCondition(north, targetPoint, maxDistance)) {
             pathOptions[index++] = north;
         }
 
@@ -419,7 +597,8 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
             pathOptions[index++] = ladderUp;
         }
 
-        IBlockState ladderCheckDown = getBlockAccess().getBlockState(new BlockPos(currentPoint.x, currentPoint.y - 1, currentPoint.z));
+        // Название переменной 'groundLevelForCurrent' не интуитивное, но в обоих случаях это Y - 1
+        IBlockState ladderCheckDown = getBlockAccess().getBlockState(groundLevelForCurrent);
         if (ladderCondition(EnumFacing.DOWN, ladderDown, targetPoint, ladderCheckDown, maxDistance, currentPoint)) {
             pathOptions[index++] = ladderDown;
         }
@@ -432,7 +611,7 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
         double entityHalfWidth = this.entity.getWidth() / 2.0D;
 
         if (flagNorth && flagWest) {
-            ExtendedPathPoint pathpoint4 = this.getSafePoint(currentPoint.x - 1, currentPoint.y, currentPoint.z - 1, effectiveStepHeight, physicalGroundHeight, EnumFacing.NORTH);
+            ExtendedPathPoint northWest = this.getSafePoint(currentPoint.x - 1, currentPoint.y, currentPoint.z - 1, effectiveStepHeight, physicalGroundHeight, EnumFacing.NORTH);
 //            double entityHalfWidth = this.entity.getWidth() / 2.0D;
             AxisAlignedBB aabb1 = new AxisAlignedBB(
                     currentPoint.x - 0.5 - entityHalfWidth + 0.5D,
@@ -442,43 +621,108 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
                     ((float) currentPoint.y + 1 + this.entity.getHeight()),
                     currentPoint.z - 0.5 + entityHalfWidth + 0.5D
             );
-            // TODO заменить обращение к 'WorldImitation' (этот код и аналогичный ниже) на единый интерфейс - WorldDataProvider
-//            if (!this.worldImitation.collidesWithAnyBlock(aabb1) && pathpoint4 != null && !pathpoint4.visited && pathpoint4.distanceTo(targetPoint) < maxDistance) {
-            if (pathPointFlagCondition(pathpoint4, aabb1, targetPoint, maxDistance)) {
-                pathOptions[index++] = pathpoint4;
+            if (pathPointFlagCondition(northWest, aabb1, targetPoint, maxDistance)) {
+                pathOptions[index++] = northWest;
             }
         }
 
         if (flagNorth && flagEast) {
-            ExtendedPathPoint pathpoint5 = this.getSafePoint(currentPoint.x + 1, currentPoint.y, currentPoint.z - 1, effectiveStepHeight, physicalGroundHeight, EnumFacing.NORTH);
+            ExtendedPathPoint northEast = this.getSafePoint(currentPoint.x + 1, currentPoint.y, currentPoint.z - 1, effectiveStepHeight, physicalGroundHeight, EnumFacing.NORTH);
 //            double entityHalfWidth = this.entity.getWidth() / 2.0D;
-            AxisAlignedBB aabb1 = new AxisAlignedBB(currentPoint.x + 0.5 - entityHalfWidth + 0.5D, currentPoint.y + 1.001D, currentPoint.z - 0.5 - entityHalfWidth + 0.5D, currentPoint.x + 0.5 + entityHalfWidth + 0.5D, ((float) currentPoint.y + 1 + this.entity.getHeight()), currentPoint.z - 0.5 + entityHalfWidth + 0.5D);
-//            if(!this.worldImitation.collidesWithAnyBlock(aabb1) && pathpoint5 != null && !pathpoint5.visited && pathpoint5.distanceTo(targetPoint) < maxDistance){
-            if (pathPointFlagCondition(pathpoint5, aabb1, targetPoint, maxDistance)) {
-                pathOptions[index++] = pathpoint5;
+            AxisAlignedBB aabb1 = new AxisAlignedBB(
+                    currentPoint.x + 0.5 - entityHalfWidth + 0.5D,
+                    currentPoint.y + 1.001D,
+                    currentPoint.z - 0.5 - entityHalfWidth + 0.5D,
+                    currentPoint.x + 0.5 + entityHalfWidth + 0.5D,
+                    ((float) currentPoint.y + 1 + this.entity.getHeight()),
+                    currentPoint.z - 0.5 + entityHalfWidth + 0.5D
+            );
+//            if(!this.worldImitation.collidesWithAnyBlock(aabb1) && northEast != null && !northEast.visited && northEast.distanceTo(targetPoint) < maxDistance){
+            if (pathPointFlagCondition(northEast, aabb1, targetPoint, maxDistance)) {
+                pathOptions[index++] = northEast;
             }
         }
 
         if (flagSouth && flagWest) {
-            ExtendedPathPoint pathpoint6 = this.getSafePoint(currentPoint.x - 1, currentPoint.y, currentPoint.z + 1, effectiveStepHeight, physicalGroundHeight, EnumFacing.SOUTH);
+            ExtendedPathPoint southWest = this.getSafePoint(currentPoint.x - 1, currentPoint.y, currentPoint.z + 1, effectiveStepHeight, physicalGroundHeight, EnumFacing.SOUTH);
 
 //            double entityHalfWidth = this.entity.getWidth() / 2.0D;
-            AxisAlignedBB aabb1 = new AxisAlignedBB(currentPoint.x - 0.5 - entityHalfWidth + 0.5D, currentPoint.y + 1.001D, currentPoint.z + 0.5 - entityHalfWidth + 0.5D, currentPoint.x - 0.5 + entityHalfWidth + 0.5D, ((float) currentPoint.y + 1 + this.entity.getHeight()), currentPoint.z + 0.5 + entityHalfWidth + 0.5D);
-//            if(!this.worldImitation.collidesWithAnyBlock(aabb1) && pathpoint6 != null && !pathpoint6.visited && pathpoint6.distanceTo(targetPoint) < maxDistance){
-            if (pathPointFlagCondition(pathpoint6, aabb1, targetPoint, maxDistance)) {
-                pathOptions[index++] = pathpoint6;
+            AxisAlignedBB aabb1 = new AxisAlignedBB(
+                    currentPoint.x - 0.5 - entityHalfWidth + 0.5D,
+                    currentPoint.y + 1.001D,
+                    currentPoint.z + 0.5 - entityHalfWidth + 0.5D,
+                    currentPoint.x - 0.5 + entityHalfWidth + 0.5D,
+                    ((float) currentPoint.y + 1 + this.entity.getHeight()),
+                    currentPoint.z + 0.5 + entityHalfWidth + 0.5D
+            );
+//            if(!this.worldImitation.collidesWithAnyBlock(aabb1) && southWest != null && !southWest.visited && southWest.distanceTo(targetPoint) < maxDistance){
+            if (pathPointFlagCondition(southWest, aabb1, targetPoint, maxDistance)) {
+                pathOptions[index++] = southWest;
             }
         }
 
         if (flagSouth && flagEast) {
-            ExtendedPathPoint pathpoint7 = this.getSafePoint(currentPoint.x + 1, currentPoint.y, currentPoint.z + 1, effectiveStepHeight, physicalGroundHeight, EnumFacing.SOUTH);
+            ExtendedPathPoint southEast = this.getSafePoint(currentPoint.x + 1, currentPoint.y, currentPoint.z + 1, effectiveStepHeight, physicalGroundHeight, EnumFacing.SOUTH);
 //            double entityHalfWidth = this.entity.getWidth() / 2.0D;
-            AxisAlignedBB aabb1 = new AxisAlignedBB(currentPoint.x + 0.5 - entityHalfWidth + 0.5D, currentPoint.y + 1.001D, currentPoint.z + 0.5 - entityHalfWidth + 0.5D, currentPoint.x + 0.5 + entityHalfWidth + 0.5D, ((float) currentPoint.y + 1 + this.entity.getHeight()), currentPoint.z + 0.5 + entityHalfWidth + 0.5D);
-//            if(!this.worldImitation.collidesWithAnyBlock(aabb1) && pathpoint7 != null && !pathpoint7.visited && pathpoint7.distanceTo(targetPoint) < maxDistance){
-            if (pathPointFlagCondition(pathpoint7, aabb1, targetPoint, maxDistance)) {
-                pathOptions[index++] = pathpoint7;
+            AxisAlignedBB aabb1 = new AxisAlignedBB(
+                    currentPoint.x + 0.5 - entityHalfWidth + 0.5D,
+                    currentPoint.y + 1.001D,
+                    currentPoint.z + 0.5 - entityHalfWidth + 0.5D,
+                    currentPoint.x + 0.5 + entityHalfWidth + 0.5D,
+                    ((float) currentPoint.y + 1 + this.entity.getHeight()),
+                    currentPoint.z + 0.5 + entityHalfWidth + 0.5D
+            );
+//            if(!this.worldImitation.collidesWithAnyBlock(aabb1) && southEast != null && !southEast.visited && southEast.distanceTo(targetPoint) < maxDistance){
+            if (pathPointFlagCondition(southEast, aabb1, targetPoint, maxDistance)) {
+                pathOptions[index++] = southEast;
             }
         }
+
+        if (this.isDiggingAllowed()) {
+
+            // === НОВАЯ ЛЕСТНИЦА ===
+            byte dySign = (byte) Integer.signum(targetPoint.y - currentPoint.y); // +1 = цель выше, -1 = ниже, 0 = на высоте
+
+            for (int[] dirArray : STAIR_DELTAS_VALID) {
+                int stairX = currentPoint.x + dirArray[ARR_X];
+                int stairY = currentPoint.y + dirArray[ARR_Y];
+                int stairZ = currentPoint.z + dirArray[ARR_Z];
+
+                ExtendedPathPoint stairPoint = this.getSafePoint(stairX, stairY, stairZ, -1, physicalGroundHeight, null);
+                if (stairPoint == null
+                        || !stairPoint.nodeType.isWalkable(true)
+                        || stairPoint.visited
+                        || stairPoint.distanceTo(targetPoint) >= maxDistance
+                ) {
+                    continue;
+                }
+
+                final ExtendedPathPoint previousPoint = currentPoint.getPrevious();
+                // Нельзя строить подъём лестницы с разворотом на 180 градусов от предыдущего подъёма
+                if (previousPoint != null && isStairs180Back(previousPoint, currentPoint, stairPoint)) {
+                    continue;
+                }
+
+                // === Асимметричная стоимость (именно то, что нужно для крюков) ===
+                int localDy = dirArray[ARR_Y]; // +1 или -1
+                if (dySign != 0 && Integer.signum(localDy) != dySign) {
+                    // неправильное направление — большой штраф, но всё ещё возможно
+                    stairPoint.costMalus += PENALTY_WRONG_STAIR_DIRECTION; // ← настрой под себя (20–50)
+                } else {
+                    // правильное направление или уже на высоте — бонус
+//                stairPoint.costMalus = Math.min(stairPoint.costMalus, 0.4f); // очень дёшево
+                    stairPoint.costMalus = Math.max(stairPoint.costMalus, 0.0F); // очень дёшево
+                }
+
+                stairPoint.increaseCostMalusForDigging();
+
+                pathOptions[index++] = stairPoint;
+            }
+
+        }
+
+//        // TODO remove debug
+//        System.out.println("North: " + north + " || South: " + south + " || East: " + east + " || West: " + west);
 
         return index;
     }
@@ -487,11 +731,19 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
             final ExtendedPathPoint pathPoint, final AxisAlignedBB aabb,
             final ExtendedPathPoint targetPoint, final float maxDistance
     ) {
-        return !this.worldImitation.collidesWithAnyBlock(aabb) && pathPoint != null && !pathPoint.visited && pathPoint.distanceTo(targetPoint) < maxDistance;
+//        return !this.worldImitation.collidesWithAnyBlock(aabb) && pathPoint != null && !pathPoint.visited && pathPoint.distanceTo(targetPoint) < maxDistance;
+        return !this.getWorldData().collidesWithAnyBlock_Actual(aabb) && pathPoint != null && !pathPoint.visited && pathPoint.distanceTo(targetPoint) < maxDistance;
     }
 
-    private boolean getPathPointFlag(PathPoint point) {
-        return point == null || point.nodeType == PathNodeType.OPEN || point.costMalus != 0.0F;
+//    private boolean getPathPointFlag(PathPoint point) {
+//        return point == null || point.nodeType == PathNodeType.OPEN || point.costMalus != 0.0F;
+//    }
+    private boolean getPathPointFlag(ExtendedPathPoint point) {
+        return point == null || point.nodeType == ExtendedPathNodeType.OPEN || point.costMalus != 0.0F;
+    }
+
+    private boolean addPointCondition(ExtendedPathPoint point, ExtendedPathPoint targetPoint, float maxDistance) {
+        return point != null && !point.visited && point.distanceTo(targetPoint) < maxDistance;
     }
 
     private boolean ladderCondition(
@@ -520,6 +772,8 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
         );
     }
 
+    private boolean localDebug = false;
+
     @Nullable
     private ExtendedPathPoint getSafePoint(int x, int y, int z, int stepHeight, double physicalGroundLevel, EnumFacing facing) {
         ExtendedPathPoint pathpoint = null;
@@ -528,12 +782,37 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
         double physicalGroundLevelForNewPos = y - (1.0D - getBlockAccess().getBlockState(groundLevelForNewPos).getBoundingBox(getBlockAccess(), groundLevelForNewPos).maxY);
         final boolean diggingAllowed = isDiggingAllowed();
 
+//        // TODO remove debug
+//        if (this.isDiggingAllowed()) {
+//            final Block block = this.getBlockAccess().getBlockState(new BlockPos(x, y, z)).getBlock();
+//            if (block == Blocks.BEDROCK || block == Blocks.BARRIER || block == Blocks.IRON_DOOR) {
+////                localDebug = true;
+//                localDebug = false; // TODO
+//            } else {
+//                localDebug = false;
+//            }
+//        }
+//        if (x == -611 && z == 399) {
+////            localDebug = true;
+//            localDebug = false; // TODO
+//        } else {
+//            localDebug = false;
+//        }
+
         if (physicalGroundLevelForNewPos - physicalGroundLevel > 1.125D) {
+            // TODO remove debug
+            if (localDebug) {
+                System.out.println("Return null");
+            }
             return null;
 
         } else {
             this.breakableFlag = false; // TODO поменять логику или оставить???
             ExtendedPathNodeType nodeTypeOfNewPos = this.getPathNodeType(this.entity, x, y, z);
+            // TODO remove debug
+            if (localDebug) {
+                System.out.println("NodeType of new pos is: " + nodeTypeOfNewPos);
+            }
 //            float newPosPriority = this.entity.getPathPriority(nodeTypeOfNewPos);
             float newPosPriority = getPathPriority(this.entity, nodeTypeOfNewPos);
             double halfMobWidth = this.entity.getWidth() / 2.0D;
@@ -546,6 +825,10 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
 //                    pathpoint.costMalus++;
                     pathpoint.increaseCostMalusForDigging();
                 }
+                // TODO remove debug
+                if (localDebug) {
+                    System.out.println("Use new XYZ for the PathPoint, so - it will be " + pathpoint);
+                }
             }
 
             if (nodeTypeOfNewPos == ExtendedPathNodeType.WALKABLE) {
@@ -554,29 +837,51 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
 
             } else {
 
-                if (pathpoint == null && stepHeight > 0 && nodeTypeOfNewPos != ExtendedPathNodeType.FENCE && nodeTypeOfNewPos != ExtendedPathNodeType.TRAPDOOR) {
+                if (pathpoint == null && stepHeight > 0
+                        && nodeTypeOfNewPos != ExtendedPathNodeType.FENCE && nodeTypeOfNewPos != ExtendedPathNodeType.TRAPDOOR
+                ) {
+                    /*
+                    Если этот узел недоступен, значит, узел над ним может оказаться ступенькой, на которую можно взабраться
+                     */
                     pathpoint = this.getSafePoint(x, y + 1, z, stepHeight - 1, physicalGroundLevel, facing);
+                    // TODO remove debug
+                    if (localDebug) {
+                        System.out.println("PathPoint after the 'getSafePoint()' method is: " + pathpoint);
+                    }
                     if (pathpoint != null
                             && (pathpoint.nodeType == ExtendedPathNodeType.OPEN || pathpoint.nodeType == ExtendedPathNodeType.WALKABLE)
-                            && this.entity.getWidth() < 1.0F // TODO Что делает это условие? Неужели для широких мобов не нужно проверять коллизию?
+                            // TODO Что делает это условие? Неужели для широких мобов не нужно проверять коллизию?
+                            //  Или, может быть, эта проверка подходит только для мобов не шире одного блока?
+                            && this.entity.getWidth() < 1.0F
                     ) {
-                        double d2 = (x - facing.getXOffset()) + 0.5D;
-                        double d3 = (z - facing.getZOffset()) + 0.5D;
-                        AxisAlignedBB entityAABB = new AxisAlignedBB(d2 - halfMobWidth, y + 0.001D, d3 - halfMobWidth, d2 + halfMobWidth, ((float) y + this.entity.getHeight()), d3 + halfMobWidth);
-                        AxisAlignedBB newPosBlockAABB = this.blockaccess.getBlockState(newPos).getBoundingBox(this.blockaccess, newPos);
-                        AxisAlignedBB processedEntityAABB = entityAABB.expand(0.0D, newPosBlockAABB.maxY - 0.002D, 0.0D);
-                        if (this.worldImitation.collidesWithAnyBlock(processedEntityAABB)) {
+                        double xShiftedAndCenter = (x - facing.getXOffset()) + 0.5D;
+                        double zShiftedAndCenter = (z - facing.getZOffset()) + 0.5D;
+                        AxisAlignedBB entityBoxOnShifted = new AxisAlignedBB(
+                                xShiftedAndCenter - halfMobWidth, y + 0.001D, zShiftedAndCenter - halfMobWidth,
+                                xShiftedAndCenter + halfMobWidth, ((float) y + this.entity.getHeight()), zShiftedAndCenter + halfMobWidth
+                        );
+                        AxisAlignedBB newPosBlockBox = this.getBlockAccess().getBlockState(newPos).getBoundingBox(this.getBlockAccess(), newPos);
+                        AxisAlignedBB entityBoxOnShiftedIncludeBlockBelow = entityBoxOnShifted.expand(0.0D, newPosBlockBox.maxY - 0.002D, 0.0D);
+                        if (this.getWorldData().collidesWithAnyBlock_Actual(entityBoxOnShiftedIncludeBlockBelow)) {
+                            // TODO remove debug
+                            if (localDebug) {
+                                System.out.println("A collision condition is passed, so - the PathPoint will be null");
+                            }
                             pathpoint = null;
                         }
                     }
                 }
 
                 if (nodeTypeOfNewPos == ExtendedPathNodeType.OPEN) {
-                    AxisAlignedBB entityAABB = new AxisAlignedBB(
+                    AxisAlignedBB entityBox = new AxisAlignedBB(
                             x - halfMobWidth + 0.5D, y + 0.001D, z - halfMobWidth + 0.5D,
                             x + halfMobWidth + 0.5D, ((float) y + this.entity.getHeight()), z + halfMobWidth + 0.5D
                     );
-                    if (this.worldImitation.collidesWithAnyBlock(entityAABB)) {
+                    if (this.getWorldData().collidesWithAnyBlock_Actual(entityBox)) {
+                        // TODO remove debug
+                        if (localDebug) {
+                            System.out.println("A collision condition is passed, so - return null");
+                        }
                         return null;
                     }
 
@@ -585,8 +890,10 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
                      * но номинально - ходить и иметь опору. Эта проверка исправляет данную проблему.
                      */
                     if (this.entity.getWidth() >= 1.0F) {
-                        ExtendedPathNodeType pathnodetype1 = this.getPathNodeType(this.entity, x, y - 1, z);
-                        if (pathnodetype1 == ExtendedPathNodeType.BLOCKED) {
+                        ExtendedPathNodeType nodeTypeBelow = this.getPathNodeType(this.entity, x, y - 1, z);
+                        if (nodeTypeBelow == ExtendedPathNodeType.BLOCKED) {
+//                            // TODO remove debug
+//                            System.out.println("GHRRAAAAAAA");
                             pathpoint = this.openPoint(x, y, z);
                             pathpoint.nodeType = ExtendedPathNodeType.WALKABLE;
                             pathpoint.costMalus = Math.max(pathpoint.costMalus, newPosPriority);
@@ -594,14 +901,25 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
 //                                pathpoint.costMalus++;
                                 pathpoint.increaseCostMalusForDigging();
                             }
+                            // TODO remove debug
+                            if (localDebug) {
+                                System.out.println("NodeType at Y-1 is " + ExtendedPathNodeType.BLOCKED + ", so - increase 'cost malus' and return PathPoint " + pathpoint);
+                            }
                             return pathpoint;
                         }
                     }
 
+                    /*
+                    Прыжок вниз (или спускаться по ступеням)
+                     */
                     int i = 0;
                     while (y > 0 && nodeTypeOfNewPos == ExtendedPathNodeType.OPEN) {
                         --y;
                         if (i++ >= this.entity.getMaxFallHeight()) {
+                            // TODO remove debug
+                            if (localDebug) {
+                                System.out.println("The 'max fall height' condition is not passed, so - return null");
+                            }
                             return null;
                         }
 
@@ -617,104 +935,223 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
 //                                pathpoint.costMalus++;
                                 pathpoint.increaseCostMalusForDigging();
                             }
+                            // TODO remove debug
+                            if (localDebug) {
+                                System.out.println("NodeType of new pos condition is passed, so - increase 'cost malus' and use PathPoint: " + pathpoint);
+                            }
                             break;
                         }
 
                         if (newPosPriority < 0.0F) {
+                            // TODO remove debug
+                            if (localDebug) {
+                                System.out.println("Priority of new pos is too low, less than 0 (" + newPosPriority + "), so - return null");
+                            }
                             return null;
                         }
                     }
                 }
             }
 
+            // TODO remove debug
+            if (localDebug) {
+                System.out.println("Return PathPoint " + pathpoint);
+            }
             return pathpoint;
         }
     }
 
-    /**
-     * Именно в этом методе происходят махинации для копания из оригинальной логики
-     */
-//    @Override
-//    protected PathNodeType getPathNodeTypeRaw(IBlockAccess acc, int x, int y, int z) {
-//    protected ExtendedPathNodeType getPathNodeTypeRaw(IBlockAccess acc, int x, int y, int z) {
+    // TODO remove debug
+    int debugCounter = 0;
+
+//    protected ExtendedPathNodeType getExtendedPathNodeTypeRaw(IBlockAccess acc, int x, int y, int z) {
+//        // TODO remove debug
+//        if (localDebug) {
+//            System.out.println("X: " + x + ", Y: " + y + ", Z: " + z);
+//        }
+//        ExtendedPathNodeType nodeType = getExtendedPathNodeTypeRaw(acc, x, y, z, false);
+//        // TODO remove debug
+//        if (localDebug) {
+//            System.out.println("NodeType from 'getExtendedPathNodeTypeRaw': " + nodeType);
+//        }
+//        return nodeType;
+//    }
+//
+//    /**
+//     * Именно в этом методе происходят махинации для копания из оригинальной логики
+//     */
+////    @Override
+////    protected PathNodeType getPathNodeTypeRaw(IBlockAccess acc, int x, int y, int z) {
+////    protected ExtendedPathNodeType getPathNodeTypeRaw(IBlockAccess acc, int x, int y, int z) {
+////    protected ExtendedPathNodeType getExtendedPathNodeTypeRaw(IBlockAccess acc, int x, int y, int z) { // TODO remove debug
+//    protected ExtendedPathNodeType getExtendedPathNodeTypeRaw(IBlockAccess acc, int x, int y, int z, boolean huy) {
+////        BlockPos nodePos = new BlockPos(x, y, z);
+//        AsyncBlockPosPool.AnotherPooledMutableBlockPos nodePos = AsyncBlockPosPool.retain(x, y, z);
+//        IBlockState nodeState = acc.getBlockState(nodePos);
+//        Block nodeBlock = nodeState.getBlock();
+//
+//        if (this.entity != null // Предотвращение NPE
+//                && this.canBreakBlocks() /*Разрешено ли вообще ломать блоки*/ && this.isDiggingAllowed() /*Разрешено ли ломать блоки сейчас*/
+////                && canBreakThisBlock(nodeState, this.entity) // Разрешено ли ломать конкретно этот блок (перенёс ниже по коду)
+//        ) {
+//
+//            // TODO remove debug
+//            if (localDebug) {
+//                System.out.println("Digging enabled!");
+//            }
+//
+//            if (this.entity.getPosYExact() > nodePos.getY() + 0.8) {
+//                // TODO remove debug
+//                if (localDebug) {
+//                    System.out.println("Y-coordinate condition is passed, so - return default node");
+//                }
+//                AsyncBlockPosPool.release(nodePos);
+//                return this.defaultNode(acc, nodeState, nodePos, nodeBlock);
+//
+//            } else if (this.entity.getPosYExact() <= nodePos.getY() + 1 && this.entity.getPosYExact() >= nodePos.getY()) {
+//                boolean hasEffectiveTool = DiggingUtils.hasEffectiveTool(this.entity, nodeState);
+//                /*
+//                Разрешено ли ломать конкретно этот блок
+//                 */
+//                if (canBreakThisBlock(nodeState, this.entity, hasEffectiveTool)) {
+//
+//                    // TODO test
+//                    if (true) {
+//                        // TODO remove debug
+//                        if (localDebug) {
+//                            System.out.println("(Test condition) return a digging node type");
+//                        }
+//                        return ExtendedPathNodeType.getDiggingNodeType(
+//                                DiggingSpeed.getDiggingSpeed(this.entity, nodeState),
+//                                hasEffectiveTool
+//                        );
+//                    }
+//
+////                    // TODO remove debug
+////                    if (nodeState.getBlock() == Blocks.IRON_DOOR) {
+////                        System.out.println("Can break iron door");
+////                    }
+//
+//                    double entityHalfWidth = (double) this.entity.getWidth() / 2.0D;
+//                    /*
+//                    Вычислить эффективный хитбокс по формуле:
+//                    X/Z min/max: центр блока со смещением в позитив/негатив координаты на половину ширины моба,
+//                    Y min: второй по высоте блок,
+//                    Y max: вся высота моба со сдвигом на 1 вверх.
+//                    Проверка по такому хитбоксу проверяет, что туловище моба помещается в объём
+//                    TODO Но как, в таком случае, стандартный гуманоидный моб копает туннель 2 блока высотой - для меня непостижимо.
+//                    Но, учитывая, что в методе getPathNodeTypeAAA() этот 'raw'-метод вызывается дважды, и один раз с '-1' -
+//                    можно сделать вывод, что "плюс на минус даёт плюс".
+//                     */
+//                    AxisAlignedBB entityBoxOnPos = new AxisAlignedBB(
+//                            (double) x - entityHalfWidth + BMobsConstants.XZ_SHIFT_TO_BLOCK_CENTER_DOUBLE,
+//                            (double) y + 1.001D,
+//                            (double) z - entityHalfWidth + BMobsConstants.XZ_SHIFT_TO_BLOCK_CENTER_DOUBLE,
+//                            (double) x + entityHalfWidth + BMobsConstants.XZ_SHIFT_TO_BLOCK_CENTER_DOUBLE,
+//                            (double) y + 1 + this.entity.getHeight(),
+//                            (double) z + entityHalfWidth + BMobsConstants.XZ_SHIFT_TO_BLOCK_CENTER_DOUBLE
+//                    );
+//
+//                    if (this.worldImitation.collidesWithAnyBlock(entityBoxOnPos)
+//                            || (nodeBlock instanceof BlockDoor && nodeState.getValue(BlockDoor.HALF) == BlockDoor.EnumDoorHalf.LOWER)
+//                    ) {
+//                        this.breakableFlag = true;
+//                        AsyncBlockPosPool.release(nodePos);
+//                        // TODO remove debug
+//                        if (localDebug) {
+//                            System.out.println("Default collision condition for digging is passed, return a digging NodeType");
+//                        }
+////                    return ExtendedPathNodeType.WALKABLE;
+//                        return ExtendedPathNodeType.getDiggingNodeType(
+//                                DiggingSpeed.getDiggingSpeed(this.entity, nodeState),
+//                                hasEffectiveTool
+//                        );
+//
+//                    } else {
+//                        // TODO remove debug
+//                        if (localDebug) {
+//                            System.out.println("Collision condition is not passed, return the default NodeType");
+//                        }
+//                        AsyncBlockPosPool.release(nodePos);
+//                        return this.defaultNode(acc, nodeState, nodePos, nodeBlock);
+//                    }
+//
+//                }
+//                // Не, не помогает, а даже хуже делает
+////                else {
+////                    // TODO hmmm???
+////                    return this.defaultNode(acc, nodeState, nodePos, nodeBlock);
+////                }
+//            }
+//
+//            // TODO test, судя по всему, проблема здесь
+//            // Однако, без этого кода, поиск пути ломается
+//            // TODO remove debug
+////            if (localDebug) {
+////                System.out.println("Return " + ExtendedPathNodeType.OPEN);
+////            }
+////            AsyncBlockPosPool.release(nodePos);
+////            return ExtendedPathNodeType.OPEN;
+//
+//        }
+////        else {
+////
+////        }
+//        if (this.entity != null) {
+//            // TODO отдельное разрешение на использование лестниц
+//            if (nodeBlock.isLadder(nodeState, acc, nodePos, this.entity.getActualEntity())) { // TODO аргумент 'entity' нигде в ваниле не используется, но, в теории, он может использоваться модами
+//                AsyncBlockPosPool.release(nodePos);
+//                // TODO отдельный PathNodeType для лестниц
+//                return ExtendedPathNodeType.WALKABLE;
+//            }
+//        }
+//
+//        AsyncBlockPosPool.release(nodePos);
+//        return this.defaultNode(acc, nodeState, nodePos, nodeBlock);
+//    }
+
+    // TODO этот метод из бэкапа 700 - после изменений Grok, но даже до них, с моими предыдущими изменениями -
+    //  моб падает с платформы в бездну
     protected ExtendedPathNodeType getExtendedPathNodeTypeRaw(IBlockAccess acc, int x, int y, int z) {
-//        BlockPos nodePos = new BlockPos(x, y, z);
         AsyncBlockPosPool.AnotherPooledMutableBlockPos nodePos = AsyncBlockPosPool.retain(x, y, z);
         IBlockState nodeState = acc.getBlockState(nodePos);
         Block nodeBlock = nodeState.getBlock();
 
-        if (this.entity != null // Предотвращение NPE
-                && this.canBreakBlocks() /*Разрешено ли вообще ломать блоки*/ && this.isDiggingAllowed() /*Разрешено ли ломать блоки сейчас*/
-//                && canBreakThisBlock(nodeState, this.entity) // Разрешено ли ломать конкретно этот блок (перенёс ниже по коду)
-        ) {
-
-            if (this.entity.getPosYExact() > nodePos.getY() + 0.8) {
-                AsyncBlockPosPool.release(nodePos);
-                return this.defaultNode(acc, nodeState, nodePos, nodeBlock);
-
-            } else if (this.entity.getPosYExact() <= nodePos.getY() + 1 && this.entity.getPosYExact() >= nodePos.getY()) {
-                boolean hasEffectiveTool = DiggingUtils.hasEffectiveTool(this.entity, nodeState);
-                /*
-                Разрешено ли ломать конкретно этот блок
-                 */
-                if (canBreakThisBlock(nodeState, this.entity, hasEffectiveTool)) {
-
-//                    // TODO remove debug
-//                    if (nodeState.getBlock() == Blocks.IRON_DOOR) {
-//                        System.out.println("Can break iron door");
-//                    }
-
-                    double entityHalfWidth = (double) this.entity.getWidth() / 2.0D;
-                    /*
-                    Вычислить эффективный хитбокс по формуле:
-                    X/Z min/max: центр блока со смещением в позитив/негатив координаты на половину ширины моба,
-                    Y min: второй по высоте блок,
-                    Y max: вся высота моба со сдвигом на 1 вверх.
-                    Проверка по такому хитбоксу проверяет, что туловище моба помещается в объём
-                    TODO Но как, в таком случае, стандартный гуманоидный моб копает туннель 2 блока высотой - для меня непостижимо.
-                    Но, учитывая, что в методе getPathNodeTypeAAA() этот 'raw'-метод вызывается дважды, и один раз с '-1' -
-                    можно сделать вывод, что "плюс на минус даёт плюс".
-                     */
-                    AxisAlignedBB entityBoxOnPos = new AxisAlignedBB(
-                            (double) x - entityHalfWidth + BMobsConstants.XZ_SHIFT_TO_BLOCK_CENTER_DOUBLE,
-                            (double) y + 1.001D,
-                            (double) z - entityHalfWidth + BMobsConstants.XZ_SHIFT_TO_BLOCK_CENTER_DOUBLE,
-                            (double) x + entityHalfWidth + BMobsConstants.XZ_SHIFT_TO_BLOCK_CENTER_DOUBLE,
-                            (double) y + 1 + this.entity.getHeight(),
-                            (double) z + entityHalfWidth + BMobsConstants.XZ_SHIFT_TO_BLOCK_CENTER_DOUBLE
+        // *** Новая digging-логика: БЕЗ Y-ограничений, всегда проверяем если разрешено ***
+        if (this.entity != null && this.canBreakBlocks() && this.isDiggingAllowed()) {
+            boolean hasEffectiveTool = DiggingUtils.hasEffectiveTool(this.entity, nodeState);
+            if (canBreakThisBlock(nodeState, this.entity, hasEffectiveTool)) {
+                // Проверяем, действительно ли блок мешает (коллизия с хитбоксом моба на узле)
+                double entityHalfWidth = (double) this.entity.getWidth() / 2.0D;
+                AxisAlignedBB entityBoxOnPos = new AxisAlignedBB(
+                        (double) x - entityHalfWidth + BMobsConstants.XZ_SHIFT_TO_BLOCK_CENTER_DOUBLE,
+                        (double) y + 1.001D,
+                        (double) z - entityHalfWidth + BMobsConstants.XZ_SHIFT_TO_BLOCK_CENTER_DOUBLE,
+                        (double) x + entityHalfWidth + BMobsConstants.XZ_SHIFT_TO_BLOCK_CENTER_DOUBLE,
+                        (double) y + 1 + this.entity.getHeight(),
+                        (double) z + entityHalfWidth + BMobsConstants.XZ_SHIFT_TO_BLOCK_CENTER_DOUBLE
+                );
+                if (this.worldImitation.collidesWithAnyBlock_Actual(entityBoxOnPos)
+                        || (nodeBlock instanceof BlockDoor && nodeState.getValue(BlockDoor.HALF) == BlockDoor.EnumDoorHalf.LOWER)) {
+                    this.breakableFlag = true;  // Флаг для доп. стоимости
+                    AsyncBlockPosPool.release(nodePos);
+                    return ExtendedPathNodeType.getDiggingNodeType(
+                            DiggingSpeed.getDiggingSpeed(this.entity, nodeState),
+                            hasEffectiveTool
                     );
-
-                    if (this.worldImitation.collidesWithAnyBlock(entityBoxOnPos)
-                            || (nodeBlock instanceof BlockDoor && nodeState.getValue(BlockDoor.HALF) == BlockDoor.EnumDoorHalf.LOWER)
-                    ) {
-                        this.breakableFlag = true;
-                        AsyncBlockPosPool.release(nodePos);
-//                    return ExtendedPathNodeType.WALKABLE;
-                        return ExtendedPathNodeType.getDiggingNodeType(
-                                DiggingSpeed.getDiggingSpeed(this.entity, nodeState),
-                                hasEffectiveTool
-                        );
-
-                    } else {
-                        AsyncBlockPosPool.release(nodePos);
-                        return this.defaultNode(acc, nodeState, nodePos, nodeBlock);
-                    }
-
+                } else {
+                    // Не мешает → как обычный блок (воздух/WALKABLE)
+                    AsyncBlockPosPool.release(nodePos);
+                    return this.defaultNode(acc, nodeState, nodePos, nodeBlock);
                 }
             }
-
-            AsyncBlockPosPool.release(nodePos);
-            return ExtendedPathNodeType.OPEN;
-
+            // !canBreakThisBlock (железо/бедрок) → default (BLOCKED/DOOR_IRON_CLOSED)
         }
-//        else {
-//
-//        }
+
+        // Лестницы
         if (this.entity != null) {
-            // TODO отдельное разрешение на использование лестниц
-            if (nodeBlock.isLadder(nodeState, acc, nodePos, this.entity.getActualEntity())) { // TODO аргумент 'entity' нигде в ваниле не используется, но, в теории, он может использоваться модами
+            if (nodeBlock.isLadder(nodeState, acc, nodePos, this.entity.getActualEntity())) {
                 AsyncBlockPosPool.release(nodePos);
-                // TODO отдельный PathNodeType для лестниц
                 return ExtendedPathNodeType.WALKABLE;
             }
         }
@@ -723,33 +1160,113 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
         return this.defaultNode(acc, nodeState, nodePos, nodeBlock);
     }
 
+    // TODO этот метод из бэкапа №691, здесь моб не падает с платформы
+//    protected ExtendedPathNodeType getExtendedPathNodeTypeRaw(IBlockAccess acc, int x, int y, int z) {
+////        BlockPos blockPos = new BlockPos(x, y, z);
+//        AsyncBlockPosPool.AnotherPooledMutableBlockPos blockPos = AsyncBlockPosPool.retain(x, y, z);
+//        IBlockState iblockstate = acc.getBlockState(blockPos);
+//        Block block = iblockstate.getBlock();
+//
+//        if (this.entity != null && this.canBreakBlocks() && canBreak(iblockstate)) {
+//
+//            if (this.entity.getPosYExact() > blockPos.getY() + 0.8) {
+//                AsyncBlockPosPool.release(blockPos);
+//                return this.defaultNode(acc, iblockstate, blockPos, block);
+//
+//            } else if (this.entity.getPosYExact() <= blockPos.getY() + 1 && this.entity.getPosYExact() >= blockPos.getY()) {
+//                double entityWidth = (double) this.entity.getWidth() / 2.0D;
+//                AxisAlignedBB aabb = new AxisAlignedBB(
+//                        (double) x - entityWidth + 0.5D,
+//                        (double) y + 1.001D,
+//                        (double) z - entityWidth + 0.5D,
+//                        (double) x + entityWidth + 0.5D,
+//                        (float) y + 1 + this.entity.getHeight(),
+//                        (double) z + entityWidth + 0.5D
+//                );
+//
+//                if (this.worldImitation.collidesWithAnyBlock(aabb) || (block instanceof BlockDoor && iblockstate.getValue(BlockDoor.HALF) == BlockDoor.EnumDoorHalf.LOWER)) {
+//                    this.breakableFlag = true;
+//                    AsyncBlockPosPool.release(blockPos);
+//                    return ExtendedPathNodeType.WALKABLE;
+//
+//                } else {
+//                    AsyncBlockPosPool.release(blockPos);
+//                    return this.defaultNode(acc, iblockstate, blockPos, block);
+//                }
+//            }
+//
+//            AsyncBlockPosPool.release(blockPos);
+//            return ExtendedPathNodeType.OPEN;
+//
+//        } else {
+//            if (this.entity != null) {
+//                if (block.isLadder(iblockstate, acc, blockPos, this.entity.getActualEntity())) { // TODO аргумент 'entity' нигде в ваниле не используется, но, в теории, он может использоваться модами
+//                    AsyncBlockPosPool.release(blockPos);
+//                    return ExtendedPathNodeType.WALKABLE;
+//                }
+//            }
+//
+//            AsyncBlockPosPool.release(blockPos);
+//            return this.defaultNode(acc, iblockstate, blockPos, block);
+//        }
+//    }
+//
+//    // TODO temporary code
+//    public static boolean canBreak(IBlockState state) {
+//        if (state.getMaterial() == Material.AIR || false) {
+//            return false;
+//        }
+////        if (false && state.getBlock().hasTileEntity(state)) {
+////            return false;
+////        }
+//        return true;
+//    }
+
     private ExtendedPathNodeType defaultNode(IBlockAccess acc, IBlockState iblockstate, BlockPos blockpos, Block block) {
+        ExtendedPathNodeType nodeType = defaultNode(acc, iblockstate, blockpos, block, false);
+        // TODO remove debug
+        if (localDebug) {
+            if (blockpos.getX() == -611 && blockpos.getZ() == 399) {
+                System.out.println("THIIIIIIS. Default NodeType is: " + nodeType);
+//            } else if ((blockpos.getX() == -609 || blockpos.getX() == -613) && blockpos.getZ() == 399) {
+            } else if (this.getBlockAccess().getBlockState(blockpos).getBlock() instanceof BlockGlass) {
+                System.out.println("THAAAAAAT (glass). Default NodeType is: " + nodeType);
+            } else {
+                System.out.println("Default NodeType is: " + nodeType);
+            }
+        }
+        return nodeType;
+    }
+
+//    private ExtendedPathNodeType defaultNode(IBlockAccess acc, IBlockState iblockstate, BlockPos blockpos, Block block) { // TODO remove debug
+    private ExtendedPathNodeType defaultNode(IBlockAccess acc, IBlockState iblockstate, BlockPos blockpos, Block block, boolean huy) {
         Material material = iblockstate.getMaterial();
         // TODO потенциально небезопасный вызов для многопотока
 //        PathNodeType typeAI = block.getAiPathNodeType(iblockstate, acc, blockpos, this.entity);
         ExtendedPathNodeType typeAI = ExtendedPathNodeType.getAiPathNodeType(block, iblockstate, getBlockAccess(), blockpos, this.entity.getActualEntity());
 
-        if (typeAI != null) {
-            return typeAI;
-        }
+        // TODO test
+//        if (typeAI != null) {
+//            return typeAI;
+//        }
 
-        if(material == Material.AIR || iblockstate.getCollisionBoundingBox(acc, blockpos) == Block.NULL_AABB)
+        if (material == Material.AIR || iblockstate.getCollisionBoundingBox(acc, blockpos) == Block.NULL_AABB)
             return ExtendedPathNodeType.OPEN;
-        else if(block instanceof BlockTrapDoor || block instanceof BlockLilyPad)
+        else if (block instanceof BlockTrapDoor || block instanceof BlockLilyPad)
             return ExtendedPathNodeType.TRAPDOOR;
-        else if(block instanceof BlockFire)
+        else if (block instanceof BlockFire)
             return ExtendedPathNodeType.DAMAGE_FIRE;
-        else if(block instanceof BlockCactus)
+        else if (block instanceof BlockCactus)
             return ExtendedPathNodeType.DAMAGE_CACTUS;
-        else if(block instanceof BlockDoor)
+        else if (block instanceof BlockDoor)
             return this.getDoorType(iblockstate);
-        else if(block instanceof BlockRailBase)
+        else if (block instanceof BlockRailBase)
             return ExtendedPathNodeType.RAIL;
-        else if(this.isFence(acc, iblockstate, blockpos, block))
+        else if (this.isFence(acc, iblockstate, blockpos, block))
             return ExtendedPathNodeType.FENCE;
-        else if(material == Material.WATER)
+        else if (material == Material.WATER)
             return ExtendedPathNodeType.WATER;
-        else if(material == Material.LAVA)
+        else if (material == Material.LAVA)
             return ExtendedPathNodeType.LAVA;
         else
             return block.isPassable(acc, blockpos) ? ExtendedPathNodeType.OPEN : ExtendedPathNodeType.BLOCKED;
@@ -758,11 +1275,27 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
 
     public void init(final IBlockAccess sourceIn, final EntityLivingDataProvider mob) {
         this.blockaccess = sourceIn;
+        if (sourceIn instanceof World) {
+            this.world = (World) sourceIn;
+        } else if (sourceIn instanceof WorldImitation) {
+            this.worldImitation = (WorldImitation) sourceIn;
+        } else {
+            System.err.println(
+                    "[affected entity: " + (this.entity != null ? this.entity.toString() : null) + "]"
+                    + " This " + IBlockAccess.class.getSimpleName()
+                    + " is not " + World.class.getSimpleName()
+                    + " neither " + WorldImitation.class.getSimpleName()
+                    + ", it is: " + (sourceIn != null ? sourceIn.getClass().getSimpleName() : null)
+            );
+//            Crash.crashGame();
+            Crash.crashGameIfAllowed();
+        }
+
         this.entity = mob;
+
         this.pointMap.clearMap();
-        this.entitySizeX = MathHelper.floor(mob.getWidth() + 1.0F);
-        this.entitySizeY = MathHelper.floor(mob.getHeight() + 1.0F);
-        this.entitySizeZ = MathHelper.floor(mob.getWidth() + 1.0F);
+
+        initMobSize();
     }
 
     public ExtendedPathPoint getStart() {
@@ -903,9 +1436,19 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
     }
 
     private ExtendedPathNodeType getDoorType(IBlockState state) {
+        ExtendedPathNodeType nodeType = getDoorType(state, false);
+        // TODO remove debug
+        if (localDebug) {
+            System.out.println("NodeType specific for door is: " + nodeType);
+        }
+        return nodeType;
+    }
+
+//    private ExtendedPathNodeType getDoorType(IBlockState state) { // TODO remove debug
+    private ExtendedPathNodeType getDoorType(IBlockState state, boolean huy) {
         boolean open = state.getValue(BlockDoor.OPEN);
-        if(!open){
-            if(state.getMaterial() == Material.WOOD)
+        if (!open){
+            if (state.getMaterial() == Material.WOOD)
                 return ExtendedPathNodeType.DOOR_WOOD_CLOSED;
             else
                 return ExtendedPathNodeType.DOOR_IRON_CLOSED;
@@ -914,52 +1457,27 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
     }
 
 
-//    @Deprecated
-//    public boolean canBreakThisBlock(IBlockState state, EntityLivingDataProvider entity) {
-//        if (state.getMaterial() == Material.AIR) {
-//            /*
-//            Невозможно добыть блок, который уже добыт (на его месте воздух).
-//            Это мера предосторожности, чтобы алгоритм работал корректно
-//             */
-//            return false;
-//        }
-//
-//        if (this.breaking != null) {
-//            if (!this.breaking.breakTileEntities && state.getBlock().hasTileEntity(state)) {
-//                /*
-//                Tile entity - это отдельная головная боль с отдельной логикой,
-//                разрушать их или нет - отдельное разрешение.
-//                 */
-//                return false;
-//            }
-//
-//            if (!DiggingUtils.validBlockForDigging(
-//                    this.breaking,
-//                    DiggingUtils.hasEffectiveTool(entity, state),
-//                    state
-//            )) {
-//                /*
-//                Основная проверка - можно ли ломать этот блок
-//                 */
-//                return false;
-//            }
-//
-//        } else {
-//            /*
-//            Если конфиг копания не определён - копать запрещено
-//             */
-//            return false;
-//        }
-//
-//        return true;
-//    }
-
     public boolean canBreakThisBlock(IBlockState state, EntityLivingDataProvider entity, boolean hasEffectiveTool) {
-        if (state.getMaterial() == Material.AIR) {
+        final Material material = state.getMaterial();
+
+        if (material == Material.AIR) {
             /*
             Невозможно добыть блок, который уже добыт (на его месте воздух).
             Это мера предосторожности, чтобы алгоритм работал корректно
              */
+            return false;
+        }
+
+        if (blackListedMaterial(material)) {
+            return false;
+        }
+
+        if (state.getBlock().blockHardness < 0) {
+            /*
+            Неразрушимый блок
+             */
+//            // TODO remove debug
+//            System.out.println("Unbreakable block: " + state.getBlock().getRegistryName().toString());
             return false;
         }
 
@@ -992,6 +1510,11 @@ public class NewWalkNodeProcessor extends WalkNodeProcessor {
         }
 
         return true;
+    }
+
+    private boolean blackListedMaterial(final Material material) {
+        return material == Material.BARRIER
+                || material == Material.DRAGON_EGG;
     }
 
 

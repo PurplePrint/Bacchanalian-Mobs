@@ -154,13 +154,14 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
 
     public ChunkSnapshot getChunk(BlockPos pos)
     {
-        return this.getChunk(pos.getX() >> 4, pos.getZ() >> 4);
+        return this.getChunk_Actual(pos.getX() >> 4, pos.getZ() >> 4);
     }
 
     /**
      * Gets the chunk at the specified location.
      */
-    public ChunkSnapshot getChunk(int chunkX, int chunkZ)
+    @Override
+    public ChunkSnapshot getChunk_Actual(int chunkX, int chunkZ)
     {
         return this.chunkProvider.provideChunk(chunkX, chunkZ);
     }
@@ -198,16 +199,42 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
         return Integer.MIN_VALUE;
     }
 
+//    public IBlockState getBlockState(final BlockPos pos)
+//    {
+//        if (this.isOutsideBuildHeight(pos))
+//        {
+//            return Blocks.AIR.getDefaultState();
+//        }
+//        else
+//        {
+//            final ChunkSnapshot chunkSnapshot = this.getChunk(pos);
+//            return chunkSnapshot.getBlockState(pos);
+//        }
+//    }
+
     public IBlockState getBlockState(final BlockPos pos)
     {
-        if (this.isOutsideBuildHeight(pos))
-        {
+        try {
+            if (this.isOutsideBuildHeight(pos))
+            {
+                return Blocks.AIR.getDefaultState();
+            }
+            else
+            {
+                final ChunkSnapshot chunkSnapshot = this.getChunk(pos);
+                return chunkSnapshot.getBlockState(pos);
+            }
+
+            /*
+            Доступ к чанкам, которые не загружены
+            (скорее всего - потому что они немного дальше разрешенной дальности прорисовки).
+            Тесты показали, что источник проблемы в моём кастомном PathNavigate, вероятно - потому что я не использую
+            ChunkCache (ограниченный набор чанков по области), а даю World (WorldImitation) напрямую.
+            Здесь я копирую оригинальное поведение ChunkCache:
+            "Если координата вне диапазона -> вернуть пустышку (воздух)".
+             */
+        } catch (NullPointerException npe) {
             return Blocks.AIR.getDefaultState();
-        }
-        else
-        {
-            final ChunkSnapshot chunkSnapshot = this.getChunk(pos);
-            return chunkSnapshot.getBlockState(pos);
         }
     }
 
@@ -310,10 +337,11 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
         return !this.isOutsideBuildHeight(pos) && pos.getX() >= -30000000 && pos.getZ() >= -30000000 && pos.getX() < 30000000 && pos.getZ() < 30000000;
     }
 
-    public boolean collidesWithAnyBlock(AxisAlignedBB bbox)
-    {
-        return this.getCollisionBoxes(null, bbox, true, Lists.newArrayList());
-    }
+//    @Override
+//    public boolean collidesWithAnyBlock(AxisAlignedBB bbox)
+//    {
+//        return this.getCollisionBoxes(null, bbox, true, Lists.newArrayList());
+//    }
 
     /**
      * Gets all <strong>block</strong> collision boxes in the given area. Also gets a world border collision box. Does
@@ -438,6 +466,7 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
      * Обходной путь, чтобы передать в метод addCollisionBoxToList() параметр класса IBlockAccess, коим является кэшированный мир,
      * вместо реального World, который там и не нужен
      */
+    @Override
     public void addCollisionBoxToList(final IBlockState state, final BlockPos pos, final AxisAlignedBB aabb, final List<AxisAlignedBB> collidingBoxes) {
 //        state.getBlock().addCollisionBoxToList(pos, aabb, collidingBoxes, state.getCollisionBoundingBox(this, pos));
         Block.addCollisionBoxToList(pos, aabb, collidingBoxes, state.getCollisionBoundingBox(this, pos));
@@ -534,7 +563,7 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
             {
                 if (this.isChunkLoaded(j3, k3, true))
                 {
-                    cachedEntities.addAll(this.getChunk(j3, k3).getEntitiesOfTypeWithinAABB(entityClass, aabb));
+                    cachedEntities.addAll(this.getChunk_Actual(j3, k3).getEntitiesOfTypeWithinAABB(entityClass, aabb));
                 }
             }
         }
@@ -557,7 +586,7 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
             {
                 if (this.isChunkLoaded(j3, k3, true))
                 {
-                    entities.addAll(this.getChunk(j3, k3).getEntitiesWithinAABBForEntity(entityIn, bb));
+                    entities.addAll(this.getChunk_Actual(j3, k3).getEntitiesWithinAABBForEntity(entityIn, bb));
                 }
             }
         }
@@ -895,18 +924,19 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
         return this.hasSkyLight;
     }
 
-    /**
-     * Returns the position at this x, z coordinate in the chunk with y set to the value from the height map.
-     */
-    public BlockPos getHeight(BlockPos pos)
-    {
-        return new BlockPos(pos.getX(), this.getHeight(pos.getX(), pos.getZ()), pos.getZ());
-    }
+//    /**
+//     * Returns the position at this x, z coordinate in the chunk with y set to the value from the height map.
+//     */
+//    public BlockPos getHeight(BlockPos pos)
+//    {
+//        return new BlockPos(pos.getX(), this.getHeight(pos.getX(), pos.getZ()), pos.getZ());
+//    }
 
     /**
      * Returns, from the height map, the height of the highest block at this x and z coordinate.
      */
-    public int getHeight(int x, int z)
+    @Override
+    public int getHeight_Actual(int x, int z)
     {
         int i;
 
@@ -914,7 +944,7 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
         {
             if (this.isChunkLoaded(x >> 4, z >> 4, true))
             {
-                i = this.getChunk(x >> 4, z >> 4).getHeightValue(x & 15, z & 15);
+                i = this.getChunk_Actual(x >> 4, z >> 4).getHeightValue(x & 15, z & 15);
             }
             else
             {
@@ -932,10 +962,11 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
     /**
      * Returns maximum world height.
      */
-    public int getHeight()
+    @Override
+    public int getHeight_Actual()
     {
-//        return this.provider.getHeight();
-        return 256;
+//        return 256;
+        return this.provider.getHeight();
     }
 
     /**
@@ -1009,7 +1040,7 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
 
         } else {
             // Загрузить чанк с диска, попробовать получить сущность снова
-            final ChunkSnapshot entityChunk = this.getChunk(
+            final ChunkSnapshot entityChunk = this.getChunk_Actual(
                     ((int) Math.ceil(entityIn.posX)) >> 4,
                     ((int) Math.ceil(entityIn.posZ)) >> 4
             );
@@ -1237,7 +1268,7 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
     }
 
     public void updateEntityCacheForChunks(final CachedEntityData entityData, final int oldX, final int oldZ) {
-        final ChunkSnapshot oldChunkWithEntity = this.getChunk(oldX >> 4, oldZ >> 4);
+        final ChunkSnapshot oldChunkWithEntity = this.getChunk_Actual(oldX >> 4, oldZ >> 4);
         if (oldChunkWithEntity == null) {
             // TODO add debug
             Crash.crashGameIfAllowed();
@@ -1249,7 +1280,7 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
             oldChunkWithEntity.entitiesByPosition.remove(entityData);
 
 //            final ChunkSnapshot newEntityChunk = this.getChunk(entityData.position.getX() >> 4, entityData.position.getZ() >> 4);
-            final ChunkSnapshot newEntityChunk = this.getChunk(entityData.getPosX() >> 4, entityData.getPosZ() >> 4);
+            final ChunkSnapshot newEntityChunk = this.getChunk_Actual(entityData.getPosX() >> 4, entityData.getPosZ() >> 4);
 
             if (newEntityChunk == null) {
                 // TODO add debug
@@ -1282,7 +1313,7 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
 
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
-                final ChunkSnapshot chunk = this.getChunk(x, z);
+                final ChunkSnapshot chunk = this.getChunk_Actual(x, z);
                 if (chunk != null) {
                     set.add(chunk);
                 } else {
@@ -1341,7 +1372,13 @@ public class WorldImitation extends GlobalSnapshotRelatedData implements WorldDa
     }
 
     @Override
+    public World getActualWorldObj() {
+        return this.getActualWorld();
+    }
+
+    @Override
     public boolean collidesWithAnyBlock_Actual(final AxisAlignedBB bbox) {
-        return this.collidesWithAnyBlock(bbox);
+//        return this.collidesWithAnyBlock(bbox);
+        return this.getCollisionBoxes(null, bbox, true, Lists.newArrayList());
     }
 }

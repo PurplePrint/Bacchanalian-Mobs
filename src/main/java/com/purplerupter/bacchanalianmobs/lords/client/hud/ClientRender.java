@@ -14,7 +14,7 @@ import net.minecraft.entity.EntityLiving;
 import net.minecraft.util.ResourceLocation;
 
 import static com.purplerupter.bacchanalianmobs.etc.proxy.ClientProxy.client;
-import static com.purplerupter.bacchanalianmobs.aaalib.util.i18n.NormalFallback.getI18nOrFallback;
+import static com.purplerupter.bacchanalianmobs.aaalib.util.i18n.I18nUtils.getI18nOrFallback;
 import static com.purplerupter.bacchanalianmobs.lords.LordsMain.MAX_LORD_LEVEL;
 import static com.purplerupter.bacchanalianmobs.lords.buff.main.BuffManager.MAX_BUFF_LEVEL;
 import static com.purplerupter.bacchanalianmobs.lords.client.utils.ArabicToRoman.arabicToRoman;

@@ -2,6 +2,7 @@ package com.purplerupter.bacchanalianmobs.aiutils.passability;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
+import net.minecraft.block.BlockSnow;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
@@ -15,9 +16,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import static com.purplerupter.bacchanalianmobs.BacchanalianMobs.debug;
-
-public class FreeSpaceChecker {
+/**
+ * Универсальный метод, который проверяет - пустой ли блок на этих координатах XYZ, или занят.
+ * Доступны опции, так как определение "занят/не за нят" может подразумевать разные свойства в разных условиях.
+ * Метод комплексный (сложный). У него есть простой аналог.
+ */
+public class ComplexFreeSpaceChecker {
     public static final Set<Block> PSEUDO_NOT_FULL_BLOCKS = new HashSet<>();
     public static final float defaultCollisionMaxSize = 0.68F;
 
@@ -31,17 +35,20 @@ public class FreeSpaceChecker {
         }
     }
 
+    private static final float SNOW_LAYER_HEIGHT = 0.125F;
 
-    public static boolean isAbyssBlock(World world, BlockPos pos, IBlockState state) {
-        return isAbyssBlock(world, pos, state, true, true, true);
+
+    public static boolean isEmptyBlock(World world, BlockPos pos, IBlockState state) {
+        return isEmptyBlock(world, pos, state, true, true, true);
     }
 
-    public static boolean isAbyssBlock(World world, BlockPos pos, IBlockState state, boolean liquidsAllowed, boolean collisionAllowed, boolean fullBlockCheck) {
-        return isAbyssBlock(world, pos, state, liquidsAllowed, collisionAllowed ? defaultCollisionMaxSize : Float.MIN_VALUE, fullBlockCheck);
+    public static boolean isEmptyBlock(World world, BlockPos pos, IBlockState state, boolean liquidsStandsForEmpty, boolean collisionAllowed, boolean fullBlockCheck) {
+        return isEmptyBlock(world, pos, state, liquidsStandsForEmpty, collisionAllowed ? defaultCollisionMaxSize : Float.MIN_VALUE, fullBlockCheck);
     }
 
-    public static boolean isAbyssBlock(World world, BlockPos pos, IBlockState state, boolean liquidsAllowed, float collisionMaxSize, boolean fullBlockCheck) {
+    public static boolean isEmptyBlock(World world, BlockPos pos, IBlockState state, boolean liquidsStandsForEmpty, float collisionMaxSize, boolean fullBlockCheck) {
         Block block = state.getBlock();
+        Material material = state.getMaterial();
 
         if (block == Blocks.AIR) {
 //            if (debug) { System.out.println("It's air"); } // TODO debug spam
@@ -53,18 +60,32 @@ public class FreeSpaceChecker {
 //        }
 
         if (block instanceof BlockLiquid) {
-//            if (debug) { System.out.println("It's liquid, so: " + liquidsAllowed); }  // TODO debug spam
-            return liquidsAllowed;
+//            if (debug) { System.out.println("It's liquid, so: " + liquidsStandsForEmpty); }  // TODO debug spam
+            return liquidsStandsForEmpty;
         }
 
-        Material material = state.getMaterial();
-        if (!material.blocksMovement()) {
-//            if (debug) { System.out.println("Its material does not block movement"); }  // TODO debug spam
+        /*
+        Снег по этой проверке считается проходимым.
+        Однако - у снега есть слои, и если слоёв много - это может мешать движению
+         */
+        if (block == Blocks.SNOW_LAYER) {
+            int layers = state.getValue(BlockSnow.LAYERS);
+            // TODO сделать проверку хитбокса
+//            return false;
+            if (collisionMaxSize != Float.MIN_VALUE) {
+                return layers * SNOW_LAYER_HEIGHT < collisionMaxSize;
+            } else {
+                return false;
+            }
+        }
+
+        if (material.isReplaceable()) {
+            // Этот блок можно заменить, просто установив новый на его месте, или смыть водой
+//            if (debug) { System.out.println("Its material is replaceable"); }  // TODO debug spam
             return true;
         }
-        if (material.isReplaceable()) {
-            // Снег, трава, цветы - проходимые, но замедляющие
-//            if (debug) { System.out.println("Its material is replaceable"); }  // TODO debug spam
+        if (!material.blocksMovement()) {
+//            if (debug) { System.out.println("Its material does not block movement"); }  // TODO debug spam
             return true;
         }
 
@@ -85,6 +106,7 @@ public class FreeSpaceChecker {
         }
 
         // Если луч проходит сквозь блок (например - блок огня), то этот блок пустой
+        // Излишняя проверка, дублирующаяся другими проверками здесь, но, возможно, будет иметь смысл со сторонними модами
         if (!block.canCollideCheck(state, false)) {
 //            if (debug) { System.out.println("'block.canCollideCheck()' is false, so - true"); }  // TODO debug spam
             return true;

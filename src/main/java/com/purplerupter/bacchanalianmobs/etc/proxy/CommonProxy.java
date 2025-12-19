@@ -4,6 +4,7 @@ import com.purplerupter.bacchanalianmobs.BacchanalianMobs;
 import com.purplerupter.bacchanalianmobs.Compat;
 import com.purplerupter.bacchanalianmobs.ServerTick;
 import com.purplerupter.bacchanalianmobs.WorldTick;
+import com.purplerupter.bacchanalianmobs.aaa.DebugMutexBits;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.manager.main.EnumDataLifespanMode;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.manager.main.EnumUpdateFrequencyMode;
 import com.purplerupter.bacchanalianmobs.aaalib.event.EntityDeathEventHandler;
@@ -14,7 +15,7 @@ import com.purplerupter.bacchanalianmobs.aaalib.systems.multipliers.Multipliers;
 import com.purplerupter.bacchanalianmobs.aaalib.systems.multipliers.MultipliersConfigHandler;
 import com.purplerupter.bacchanalianmobs.aaalib.systems.sequences.SequencesConfigHandler;
 import com.purplerupter.bacchanalianmobs.aaalib.systems.sequences.SequencesHandler;
-import com.purplerupter.bacchanalianmobs.aiutils.passability.FreeSpaceChecker;
+import com.purplerupter.bacchanalianmobs.aiutils.passability.ComplexFreeSpaceChecker;
 import com.purplerupter.bacchanalianmobs.consequences.ConsequenceEventHandler;
 import com.purplerupter.bacchanalianmobs.consequences.ConsequencesConfigHandler;
 import com.purplerupter.bacchanalianmobs.content.etc.events.RestorePlayerMaxHealth;
@@ -44,6 +45,7 @@ import com.purplerupter.bacchanalianmobs.features.general.contusion.ExplosionHan
 import com.purplerupter.bacchanalianmobs.features.general.longleap.DisableFallDamage;
 import com.purplerupter.bacchanalianmobs.features.general.riding.StartRiding;
 import com.purplerupter.bacchanalianmobs.features.spider.web.WebOnAttack;
+import com.purplerupter.bacchanalianmobs.innovationai.pathfinding.navdata.InitNavData;
 import com.purplerupter.bacchanalianmobs.lords.config.LordsConfigHandler_NEW;
 import com.purplerupter.bacchanalianmobs.lords.debug.DebugEvent;
 import com.purplerupter.bacchanalianmobs.lords.event.LordEvents;
@@ -82,6 +84,11 @@ public class CommonProxy {
 
         System.out.println("preInit from CommonProxy");
 
+        // TODO remove debug
+        if (false) {
+            MinecraftForge.EVENT_BUS.register(new DebugMutexBits.Tick());
+        }
+
 
         // TODO упорядочить
         MinecraftForge.EVENT_BUS.register(new LootDrop());
@@ -96,6 +103,9 @@ public class CommonProxy {
         MinecraftForge.EVENT_BUS.register(sequencesConfigHandler);
         SequencesConfigHandler.setInstance(sequencesConfigHandler);
         MinecraftForge.EVENT_BUS.register(new SequencesHandler(sequencesConfigHandler));
+
+        // TODO упорядочить
+        InitNavData.initNavData$Pre(event);
 
         final MultipliersConfigHandler multipliersConfigHandler = new MultipliersConfigHandler(configDir);
         MinecraftForge.EVENT_BUS.register(multipliersConfigHandler);
@@ -308,7 +318,7 @@ public class CommonProxy {
 
 
         // Utils
-        FreeSpaceChecker.initPseudoNotFullBlocks(null); // Вероятно, совместная работа с другими модами потребует создать список их "псевдо-прозрачных" блоков
+        ComplexFreeSpaceChecker.initPseudoNotFullBlocks(null); // Вероятно, совместная работа с другими модами потребует создать список их "псевдо-прозрачных" блоков
         ValidEntityClass.initFlyingEntities(null);
         MinecraftForge.EVENT_BUS.register(new DimensionTracker());
         MinecraftForge.EVENT_BUS.register(new RenderDistanceManager());

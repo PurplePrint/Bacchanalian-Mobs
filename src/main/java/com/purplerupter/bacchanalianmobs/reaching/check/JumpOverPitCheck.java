@@ -4,10 +4,9 @@ import com.purplerupter.bacchanalianmobs.aaalib.blockpos.AsyncBlockPosPool;
 import com.purplerupter.bacchanalianmobs.aaalib.debug.Crash;
 import com.purplerupter.bacchanalianmobs.aaalib.util.async.PathResultCallback;
 import com.purplerupter.bacchanalianmobs.aiutils.main.AIConstants;
-import com.purplerupter.bacchanalianmobs.aiutils.passability.FreeSpaceChecker;
+import com.purplerupter.bacchanalianmobs.aiutils.passability.ComplexFreeSpaceChecker;
 import com.purplerupter.bacchanalianmobs.aiutils.passability.RoofChecker;
 import com.purplerupter.bacchanalianmobs.aiutils.target.LawfulTarget;
-import com.purplerupter.bacchanalianmobs.etc.CommonConfig;
 import com.purplerupter.bacchanalianmobs.etc.datastorage.features.CustomJumpOverPit;
 import com.purplerupter.bacchanalianmobs.etc.datastorage.features.CustomLongLeap;
 import com.purplerupter.bacchanalianmobs.etc.debug.DebugMessages;
@@ -36,20 +35,20 @@ import java.util.List;
 import static com.purplerupter.bacchanalianmobs.BacchanalianMobs.debug;
 
 public class JumpOverPitCheck {
-    public static void jumpOverPitCheck(final EntityLiving mob, final CustomJumpOverPit jumpOverPit, final PathResultCallback callback) {
+    public static boolean jumpOverPitCheck(final EntityLiving mob, final CustomJumpOverPit jumpOverPit, final PathResultCallback callback) {
         if (jumpOverPit == null || jumpOverPit.leapConfig == null) {
             // Это непредвиденное поведение, т.к., если вызван этот метод, то CustomJumpOverPit должен существовать
             if (debug) { System.out.println("NULL!"); }
             DebugMessages.dataObjectIsNull(mob, jumpOverPit, CustomJumpOverPit.class.getSimpleName());
-//            return false;
-            return;
+            return false;
+//            return;
         }
 
         if (!LawfulTarget.lawfulTarget(mob.getAttackTarget())) {
             if (debug) { System.out.println("Target is not lawful!"); }
             // TODO Скорее всего, это излишняя проверка, так как она уже была выполнена ранее в коде AdvancedReachingAITask
-//            return false;
-            return;
+            return false;
+//            return;
         }
 
         final @Nullable EntityLivingBase target = mob.getAttackTarget();
@@ -63,8 +62,8 @@ public class JumpOverPitCheck {
 //        if (!anyPathUnavailable && !pathIsTooLong) {
         if (!anyPathUnavailable) {
             if (debug) { System.out.println("False!"); }
-//            return false;
-            return;
+            return false;
+//            return;
         }
 
         // Проверка, не находится ли цель на столбе
@@ -72,26 +71,29 @@ public class JumpOverPitCheck {
             if (LongLeapAI.tooCloseAndTooHigh(mob, target)) {
                 // TODO дополнительные проверки
                 if (debug) { System.out.println("Target is probably on a pillar. Using 'Jump Over Pit' is not advisable."); }
-//                return false;
-                return;
+                return false;
+//                return;
             }
         }
 
 //        return ballisticCheck(mob, target, jumpOverPit);
-        ballisticCheck(mob, target, jumpOverPit, callback);
+//        ballisticCheck(mob, target, jumpOverPit, callback);
+        return ballisticCheck(mob, target, jumpOverPit, callback);
     }
 
-    public static void ballisticCheck(
+//    public static void ballisticCheck(
+    public static boolean ballisticCheck(
             final EntityLiving mob, final EntityLivingBase target, final CustomJumpOverPit jumpOverPit,
             final PathResultCallback callback
     ) {
 //        return ballisticCheck(mob, target, jumpOverPit, callback, false);
         if (!ballisticPreCheck(mob)) {
-            return;
+//            return;
+            return false;
         }
 
-        ballisticCheck(mob, target, jumpOverPit, callback, false);
-//        return true;
+//        ballisticCheck(mob, target, jumpOverPit, callback, false);
+        return ballisticCheck(mob, target, jumpOverPit, callback, false);
     }
 
     public static boolean ballisticPreCheck(final EntityLiving mob) {
@@ -109,7 +111,7 @@ public class JumpOverPitCheck {
         return true;
     }
 
-    public static void ballisticCheck(
+    public static boolean ballisticCheck(
             final EntityLiving mob, final EntityLivingBase target, final CustomJumpOverPit jumpOverPit,
             final PathResultCallback callback, final boolean shorteningMode
     ) {
@@ -122,20 +124,22 @@ public class JumpOverPitCheck {
 
         // Проверка траектории полёта - безопасно ли прыгать, или моб упадёт в другую яму.
         // Актуально, если игрок стоит на небольшом пяточке земли между двумя оврагами, на столбе посреди бездны, и т.д..
-        isPitOrWall(mob, target, jumpOverPit, callback, shorteningMode);
+        return !isPitOrWall(mob, target, jumpOverPit, callback, shorteningMode);
     }
 
-    private static void isPitOrWall(
+    private static boolean isPitOrWall(
             final EntityLiving mob, final EntityLivingBase targetEntity, final CustomJumpOverPit jumpOverPit,
             final PathResultCallback callback,
             final boolean shorteningMode
     ) {
         final Vec3d velocity = calculateJumpVelocity(mob, targetEntity, jumpOverPit.leapConfig); // оригинальное поведение LongLeapAI
 //        return !isSafeJump(mob.world, mob, targetEntity, velocity, mob.width, mob.height, jumpOverPit.leapConfig, callback, shorteningMode);
-        isSafeJump(mob.world, mob, targetEntity, velocity, mob.width, mob.height, jumpOverPit.leapConfig, callback, shorteningMode);
+//        isSafeJump(mob.world, mob, targetEntity, velocity, mob.width, mob.height, jumpOverPit.leapConfig, callback, shorteningMode);
+        return !isSafeJump(mob.world, mob, targetEntity, velocity, mob.width, mob.height, jumpOverPit.leapConfig, callback, shorteningMode);
     }
 
-    public static void isSafeJump(
+//    public static void isSafeJump(
+    public static boolean isSafeJump(
             final World world, final EntityLiving mob, final EntityLivingBase targetEntity, Vec3d velocity,
             final double mobWidth, final double mobHeight, final CustomLongLeap leapConfig,
             final PathResultCallback callback, final boolean shorteningMode
@@ -176,8 +180,8 @@ public class JumpOverPitCheck {
                     double currentDistance = mobJumpImitation.squareDistanceTo(targetEntity.getPositionVector());
                     if (currentDistance / originDistance >= distanceThreshold) {
                         if (debug) { System.out.println("Too far from target!"); }
-//                        return false;
-                        return;
+                        return false;
+//                        return;
                     }
                 }
 
@@ -195,7 +199,7 @@ public class JumpOverPitCheck {
                 for (final BlockPos blockPos : positions) {
 
                     if (blockPos.getY() <= Collections.min(yValues)) { // Только для нижних блоков, так как уровень земли всегда снизу для летящих существ
-                        boolean safetyBlock = !FreeSpaceChecker.isAbyssBlock(world,
+                        boolean safetyBlock = !ComplexFreeSpaceChecker.isEmptyBlock(world,
                                 blockPos.down(),
                                 world.getBlockState(blockPos.down()),
 //                                false,
@@ -237,9 +241,7 @@ public class JumpOverPitCheck {
                                 newPathToTarget = null;
                                 if (debug) { System.out.println("Navigator of mob " + mob + " is not instance of " + PathNavigateGround.class.getSimpleName()
                                         + "! It is: " + mob.getNavigator().getClass().getSimpleName()); }
-                                if (CommonConfig.debugCrashGame) {
-                                    Crash.crashGame();
-                                }
+                                Crash.crashGameIfAllowed();
                             }
 
                             if (newPathToTarget != null) {
@@ -250,7 +252,8 @@ public class JumpOverPitCheck {
                                 if (server != null) {
                                     server.addScheduledTask(() -> callback.onPathReady(newPathToTarget));
                                 }
-                                return;
+//                                return;
+                                return true;
 
                             } else {
                                 if (debug) { System.out.println("Position after leap (" + blockPos + ") cannot provide a accessible path to the target!"); }
@@ -265,8 +268,8 @@ public class JumpOverPitCheck {
                 // если провалился слишком глубоко
                 if (mobJumpImitation.y <= 0 || mobJumpImitation.y >= world.getHeight()) {
                     if (debug) { System.out.println("Out of world!"); }
-//                    return false;
-                    return;
+                    return false;
+//                    return;
                 }
             }
 
@@ -275,14 +278,12 @@ public class JumpOverPitCheck {
                 System.err.println(e.getClass().getSimpleName() + ":");
                 e.printStackTrace();
             }
-            if (CommonConfig.debugCrashGame) {
-                Crash.crashGame();
-            }
+            Crash.crashGameIfAllowed();
         }
 
         if (debug) { System.out.println("Return false"); }
-//        return false;
-        return;
+        return false;
+//        return;
     }
 
     private static List<BlockPos> getBlockPositionsInAABB(AxisAlignedBB box) {

@@ -11,4 +11,6 @@ public class MutexConstants {
         return LongLeapAIMutex.LEAP_MUTEX_BITS // TODO cringe
                 | LEAP_ANY_TYPE;
     }
+
+//    public static final int BLOCK_MOVEMENT_VANILLA = 3; // Ванильные ИИ задачи используют этот mutex, чтобы блокировать движение
 }

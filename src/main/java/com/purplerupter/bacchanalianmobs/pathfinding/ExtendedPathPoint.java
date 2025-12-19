@@ -2,10 +2,15 @@ package com.purplerupter.bacchanalianmobs.pathfinding;
 
 import net.minecraft.pathfinding.PathNodeType;
 import net.minecraft.pathfinding.PathPoint;
+import net.minecraft.util.math.MathHelper;
 
 public class ExtendedPathPoint extends PathPoint {
 
     public static ExtendedPathPoint convert(final PathPoint vanilla) {
+        if (vanilla == null) {
+            return null;
+        }
+
         final ExtendedPathPoint point = new ExtendedPathPoint(vanilla.x, vanilla.y, vanilla.z);
 
         point.index = vanilla.index;
@@ -98,6 +103,74 @@ public class ExtendedPathPoint extends PathPoint {
     public final ExtendedPathPoint getPrevious() {
         return this.customPrevious;
     }
+
+
+    public static final float MULT_Y = 12.0F;
+
+    @Override
+    public float distanceTo(PathPoint pathpointIn) {
+        return distanceTo(pathpointIn, false);
+    }
+
+    /**
+     * Returns the linear distance to another path point
+     */
+    public float distanceTo(PathPoint pathpointIn, boolean multY)
+    {
+        float x = (float)(pathpointIn.x - this.x);
+        float y = (float)(pathpointIn.y - this.y);
+        if (multY)
+            y *= MULT_Y;
+        float z = (float)(pathpointIn.z - this.z);
+        return MathHelper.sqrt(x * x + y * y + z * z);
+    }
+
+    public float squareDistanceToo(PathPoint pathPoint) {
+        return squareDistanceToo(pathPoint, false);
+    }
+
+    public float squareDistanceToo(PathPoint pathPoint, boolean multY) {
+        float x = (float)(pathPoint.x - this.x);
+        float y = (float)(pathPoint.y - this.y);
+        if (multY)
+            y *= MULT_Y;
+        float z = (float)(pathPoint.z - this.z);
+        return x * x + y * y + z * z;
+    }
+
+    /**
+     * Returns the squared distance to another path point
+     */
+    @Override
+    public float distanceToSquared(PathPoint pathpointIn)
+    {
+        return distanceToSquared(pathpointIn, false);
+    }
+
+    public float distanceToSquared(PathPoint pathpointIn, boolean multiplyY) {
+        float x = (float)(pathpointIn.x - this.x);
+        float y = (float)(pathpointIn.y - this.y);
+        if (multiplyY)
+            y *= MULT_Y;
+        float z = (float)(pathpointIn.z - this.z);
+        return x * x + y * y + z * z;
+    }
+
+    @Override
+    public float distanceManhattan(PathPoint p_186281_1_)
+    {
+        return distanceManhattan(p_186281_1_, false);
+    }
+
+    public float distanceManhattan(PathPoint p_186281_1_, boolean multiplyY) {
+        float x = (float)Math.abs(p_186281_1_.x - this.x);
+        float y = (float)Math.abs(p_186281_1_.y - this.y);
+        if (multiplyY)
+            y *= MULT_Y;
+        float z = (float)Math.abs(p_186281_1_.z - this.z);
+        return x + y + z;
+    }
+
 
     public boolean equals(final Object obj) {
         if (obj instanceof ExtendedPathPoint) {

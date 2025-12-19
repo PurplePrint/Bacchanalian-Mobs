@@ -3,6 +3,7 @@ package com.purplerupter.bacchanalianmobs.aaalib.cache.data.world;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.data.entity.CachedEntityData;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.data.world.main.ICustomWorldClass;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.data.world.main.LocalSnapshotRelatedData;
+import com.purplerupter.bacchanalianmobs.aaalib.provider.world.EBSDataProvider;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.world.chunk.BlockStateContainer;
 import net.minecraft.world.chunk.NibbleArray;
@@ -10,7 +11,7 @@ import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 
 import java.util.Set;
 
-public class ExtendedBlockStorageSnapshot extends LocalSnapshotRelatedData implements ICustomWorldClass {
+public class ExtendedBlockStorageSnapshot extends LocalSnapshotRelatedData implements ICustomWorldClass, EBSDataProvider {
 
     /** Contains the bottom-most Y block represented by this ExtendedBlockStorage. Typically a multiple of 16. */
     private final int yBase;
@@ -92,6 +93,16 @@ public class ExtendedBlockStorageSnapshot extends LocalSnapshotRelatedData imple
     public int getBlockLight(int x, int y, int z)
     {
         return this.blockLight.get(x, y, z);
+    }
+
+    @Override
+    public BlockStateContainer getData_Actual() {
+        return this.data;
+    }
+
+    @Override
+    public IBlockState get_Actual(int x, int y, int z) {
+        return this.get(x, y, z);
     }
 
 

@@ -34,7 +34,7 @@ public class LawfulTarget {
         }
 
         if (unknownTarget instanceof EntityPlayer) {
-            return lawfulTarget((EntityPlayer) unknownTarget); // TODO двойная проверка != null
+            return lawfulTarget((EntityPlayer) unknownTarget);
         }
 
         if (!unknownTarget.isEntityAlive()) {

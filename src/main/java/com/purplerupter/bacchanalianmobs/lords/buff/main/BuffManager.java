@@ -4,7 +4,14 @@ import com.purplerupter.bacchanalianmobs.aaalib.cache.data.entity.CachedPlayerDa
 import com.purplerupter.bacchanalianmobs.lords.ability.AbilityHighway;
 import com.purplerupter.bacchanalianmobs.lords.ability.main.AbilityBase;
 import com.purplerupter.bacchanalianmobs.lords.buff.*;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.world.World;
+import net.minecraftforge.fml.common.FMLCommonHandler;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -117,31 +124,98 @@ public class BuffManager {
         return mult;
     }
 
-//    private static List<String> getRandomBuffs(int buffsCount, EntityLiving mob, EntityPlayer targetPlayer, List<AbilityBase> abilities) {
+////    private static List<String> getRandomBuffs(int buffsCount, EntityLiving mob, EntityPlayer targetPlayer, List<AbilityBase> abilities) {
+//    private static List<String> getRandomBuffs(int buffsCount, EntityLiving mob, List<AbilityBase> abilities) {
+//        if (debug) { System.out.println("Get random buffs..."); }
+//        if (debug) { System.out.println("Required count is: " + buffsCount); }
+//        List<String> buffList = new ArrayList<>();
+//
+//        for (short i = 0; i < buffsCount; i++) {
+//            // Выбрать баф случайно. Исключить дубликаты уже выбранных способностей. Исключить бафы, конфликтные для некоторых способностей/мобов
+//            String contender = null;
+//            int tries = allBuffClasses.keySet().size() * 8;
+//            while (contender == null || buffList.contains(contender)) {
+//                contender = processName(
+//                        new ArrayList<>(allBuffClasses.keySet()).get(
+//                                mob.world.rand.nextInt(allBuffClasses.size())
+//                        ), BUFF_PREFIX_NAME);
+//
+//                if (kickByConflictedAbility(contender, abilities, mob)) {
+//                    contender = null;
+//                }
+//                tries--;
+//                if (tries <= 0) {
+//                    if (debug) { System.out.println("Unable to select Buff. Probably too many buffs have already been selected," +
+//                            "and the 'kick' method cannot avoid excluding a buff due to a conflicting ability."); }
+//                    break;
+//                }
+//            }
+//
+//            if (contender != null) {
+//                buffList.add(contender);
+//            }
+//        }
+//
+//        if (buffList.size() != buffsCount) {
+//            if (debug) { System.out.println("Invalid buffs count! " + buffList.size() + " instead of " + buffsCount); }
+////            return null;
+//            return buffList;
+//        }
+//
+//        if (debug) { System.out.println("The buff list is: " + buffList); }
+//        return buffList;
+//    }
+
     private static List<String> getRandomBuffs(int buffsCount, EntityLiving mob, List<AbilityBase> abilities) {
-        if (debug) { System.out.println("Get random buffs..."); }
-        if (debug) { System.out.println("Required count is: " + buffsCount); }
+        if (debug) { System.out.println("Get random buffs... Required count is: " + buffsCount); }
         List<String> buffList = new ArrayList<>();
 
         for (short i = 0; i < buffsCount; i++) {
             // Выбрать баф случайно. Исключить дубликаты уже выбранных способностей. Исключить бафы, конфликтные для некоторых способностей/мобов
-            String contender = null;
-            int tries = allBuffClasses.keySet().size() * 8;
-            while (contender == null || buffList.contains(contender)) {
-                contender = processName(
-                        new ArrayList<>(allBuffClasses.keySet()).get(
-                                mob.world.rand.nextInt(allBuffClasses.size())
-                        ), BUFF_PREFIX_NAME);
+//            String contender = null;
+//            int tries = allBuffClasses.keySet().size() * 8;
+//            while (contender == null || buffList.contains(contender)) {
+//                contender = processName(
+//                        new ArrayList<>(allBuffClasses.keySet()).get(
+//                                mob.world.rand.nextInt(allBuffClasses.size())
+//                        ), BUFF_PREFIX_NAME);
+//
+//                if (kickByConflictedAbility(contender, abilities, mob)) {
+//                    contender = null;
+//                }
+//                tries--;
+//                if (tries <= 0) {
+//                    if (debug) { System.out.println("Unable to select Buff. Probably too many buffs have already been selected," +
+//                            "and the 'kick' method cannot avoid excluding a buff due to a conflicting ability."); }
+//                    break;
+//                }
+//            }
+//
+//            if (contender != null) {
+//                buffList.add(contender);
+//            }
 
-                if (kickByConflictedAbility(contender, abilities, mob)) {
-                    contender = null;
-                }
-                tries--;
-                if (tries <= 0) {
-                    if (debug) { System.out.println("Unable to select Buff. Probably too many buffs have already been selected," +
-                            "and the 'kick' method cannot avoid excluding a buff due to a conflicting ability."); }
+            String contender = null;
+            int tries = allBuffClasses.size() * 8;
+            List<Class<? extends LordBuff>> availableClasses = new ArrayList<>(allBuffClasses.keySet());
+
+            while (tries-- > 0 && contender == null) {
+                if (availableClasses.isEmpty())
                     break;
+
+                int idx = mob.world.rand.nextInt(availableClasses.size());
+                Class<? extends LordBuff> clazz = availableClasses.get(idx);
+                String name = processName(clazz, BUFF_PREFIX_NAME);
+
+                if (buffList.contains(name)) {
+                    availableClasses.remove(idx);
+                    continue;
                 }
+
+                if (!kickByConflictedAbility(name, abilities, mob)) {
+                    contender = name;
+                }
+                // иначе — пробуем снова
             }
 
             if (contender != null) {
@@ -175,10 +249,30 @@ public class BuffManager {
 
     private static List<LordBuff> getBuffsAndLevels(List<String> names, int totalBuffLevels, Random random)
             throws NoSuchMethodException, InstantiationException, IllegalAccessException, InvocationTargetException {
+        // TODO remove debug
+        if (names.size() != new HashSet<>(names).size()) {
+            String debugString = "[Bacchanalian Mobs] A problem report: Some mob has duplicate Buff names. List of all buffs: " + names;
+
+            try {
+                System.err.println(debugString);
+
+                for (World world : FMLCommonHandler.instance().getMinecraftServerInstance().worlds) {
+                    for (EntityPlayer player : world.playerEntities) {
+                        player.sendMessage(new TextComponentString(debugString));
+                    }
+                }
+
+            } catch (Exception e) {
+
+            }
+        }
+
         List<LordBuff> buffs = new ArrayList<>();
 
-        Map<String, Integer> levelsPerBuff = new HashMap<>();
-        Map<Integer, Integer> levelsPerBuffRaw = new HashMap<>();
+//        Map<String, Integer> levelsPerBuff = new HashMap<>();
+//        Map<Integer, Integer> levelsPerBuffRaw = new HashMap<>();
+        Object2IntOpenHashMap<String> levelsPerBuff = new Object2IntOpenHashMap<>();
+        Int2IntOpenHashMap levelsPerBuffRaw = new Int2IntOpenHashMap();
         for (String element : names) {
 //            levelsPerBuffRaw.put(names.indexOf(element), 0);
             levelsPerBuffRaw.put(names.indexOf(element), 1);
@@ -194,11 +288,22 @@ public class BuffManager {
             totalBuffLevels = MAX_BUFF_LEVEL * buffCount;
         }
 
-        List<Integer> completedBuffs = new ArrayList<>();
-        List<Integer> alreadyProcessed = new ArrayList<>();
+//        List<Integer> completedBuffs = new ArrayList<>();
+//        List<Integer> alreadyProcessed = new ArrayList<>();
+        IntArrayList completedBuffs = new IntArrayList();
+        IntArrayList alreadyProcessed = new IntArrayList();
         boolean exitLoop = false;
         while (totalBuffLevels > 0) {
             int rnd = random.nextInt(buffCount);
+
+            if (!levelsPerBuffRaw.containsKey(rnd)) {
+                /*
+                Предотвращение NullPointerException (комментарий ниже), которое приводит к fallback на 'buffs = null'.
+                TODO это не решение проблемы, а минимизация ущерба.
+                 Насколько я могу судить, по=хорошему, не должно быть ситуаций, когда мапа не содержит этого 'rnd'.
+                 */
+                continue;
+            }
 
             while (completedBuffs.contains(rnd)) {
                 alreadyProcessed.add(rnd);

@@ -1,5 +1,6 @@
 package com.purplerupter.bacchanalianmobs;
 
+import com.purplerupter.bacchanalianmobs.aaalib.exec.AsyncExecutorMain;
 import com.purplerupter.bacchanalianmobs.aaalib.exec.Executor$ForkJoinPool;
 import com.purplerupter.bacchanalianmobs.aaalib.exec.Executor$ThreadPoolExecutor;
 import com.purplerupter.bacchanalianmobs.aaalib.exec.IAsyncExecutor;
@@ -94,7 +95,7 @@ public class BacchanalianMobs {
     public static CommonProxy proxy;
 
 
-    public static final CreativeTabs TAB = new BacchanalianTab();
+    public static final CreativeTabs CREATIVE_TAB = new BacchanalianTab();
 
     public static final String GAME_RULE_GRIEFING = "mobGriefing"; // TODO for the digging and breaking system
 
@@ -133,6 +134,11 @@ public class BacchanalianMobs {
         if (srParasitesIntegration) { System.out.println("SRParasites integration active"); }
         if (techgunsIntegration) { System.out.println("Techguns integration active"); }
         if (betterPlayerRespawnIntegration) { System.out.println("Better Player Respawn integration active"); }
+
+        /*
+        Define count of available threads
+         */
+        AsyncExecutorMain.defineAvailableThreads();
 
 //        configDir = new File(event.getModConfigurationDirectory(), CONFIG_ROOT_NAME);
 //        if (!configDir.exists()) {

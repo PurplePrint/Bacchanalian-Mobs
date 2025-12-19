@@ -2,7 +2,10 @@ package com.purplerupter.bacchanalianmobs.aaalib.event;
 
 import com.purplerupter.bacchanalianmobs.aaalib.cache.data.entity.CachedEntityData;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.data.entity.CachedEntityLivingBaseData;
+import com.purplerupter.bacchanalianmobs.aaalib.cache.data.entity.CachedEntityLivingData;
 import com.purplerupter.bacchanalianmobs.aaalib.cache.data.world.WorldImitation;
+import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityLivingDataProvider;
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
@@ -13,7 +16,8 @@ import static com.purplerupter.bacchanalianmobs.aaalib.event.WorldLoadEventHandl
 public class EntityUpdateEventHandler {
 
 //    public static final int ENTITY_UPDATE_INTERVAL_DEFAULT = 80;
-    public static final int ENTITY_UPDATE_INTERVAL_DEFAULT = 2; // TODO
+//    public static final int ENTITY_UPDATE_INTERVAL_DEFAULT = 2; // TODO
+    public static final int ENTITY_UPDATE_INTERVAL_DEFAULT = 1; // TODO
     public static final int INTERVAL_RANDOM_SHIFT = 20;
 
     // Обновление кэша сущностей для кэша чанков.
@@ -79,6 +83,12 @@ public class EntityUpdateEventHandler {
 
             entityLivingBaseData.updatePosition(entityLivingBase.posX, entityLivingBase.posY, entityLivingBase.posZ);
             worldImitation.updateEntityCacheForChunks(entityLivingBaseData, oldX, oldZ);
+        }
+
+        if (entityLivingBaseData instanceof CachedEntityLivingData && entityLivingBase instanceof EntityLiving) {
+            ((CachedEntityLivingData) entityLivingBaseData).updateAttackTarget(
+                    ((EntityLiving) entityLivingBase).getAttackTarget()
+            );
         }
     }
 }

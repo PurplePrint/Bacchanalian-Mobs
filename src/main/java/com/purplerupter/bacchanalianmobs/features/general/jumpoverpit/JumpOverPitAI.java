@@ -4,6 +4,7 @@ import com.purplerupter.bacchanalianmobs.aiutils.target.LawfulTarget;
 import com.purplerupter.bacchanalianmobs.etc.datastorage.features.CustomJumpOverPit;
 import com.purplerupter.bacchanalianmobs.features.general.longleap.LongLeapAIMutex;
 import com.purplerupter.bacchanalianmobs.reaching.check.JumpOverPitCheck;
+import com.purplerupter.bacchanalianmobs.targetselection.ITargetAndReaching;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
@@ -164,16 +165,23 @@ public class JumpOverPitAI extends EntityAIBase {
     }
 
     public static void enableJumpOverPitForMob(final EntityLiving mob, final boolean safetyCheck) {
-        for (final EntityAITasks.EntityAITaskEntry entry : mob.tasks.taskEntries) {
-            if (entry.action instanceof JumpOverPitAI) { // Если этот метод вызван - значит, моб уже имеет эту ИИ задачу (назначено в конфиге, применено методом из 'Features')
-                if (safetyCheck) {
-                    ((JumpOverPitAI) entry.action).enableJumpOverWithSafetyCheck();
-                } else {
-                    ((JumpOverPitAI) entry.action).enableJumpOver();
-                }
+        mob.getServer().addScheduledTask(() -> {
+
+            if (!((ITargetAndReaching) mob).getReachingLauncher().isReachingAllowed()) {
                 return;
             }
-        }
+            for (final EntityAITasks.EntityAITaskEntry entry : mob.tasks.taskEntries) {
+                if (entry.action instanceof JumpOverPitAI) { // Если этот метод вызван - значит, моб уже имеет эту ИИ задачу (назначено в конфиге, применено методом из 'Features')
+                    if (safetyCheck) {
+                        ((JumpOverPitAI) entry.action).enableJumpOverWithSafetyCheck();
+                    } else {
+                        ((JumpOverPitAI) entry.action).enableJumpOver();
+                    }
+                    return;
+                }
+            }
+
+        });
     }
 
     public static void resetJumpOverPitForMob(final EntityLiving mob) {

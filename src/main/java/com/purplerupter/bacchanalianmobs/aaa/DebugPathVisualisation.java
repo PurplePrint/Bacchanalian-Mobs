@@ -33,7 +33,8 @@ public class DebugPathVisualisation extends EntityAITemplate {
         super(entity);
         this.navigator = entity.getNavigator();
 
-        this.visualisationBlock = Blocks.GLOWSTONE.getDefaultState();
+//        this.visualisationBlock = Blocks.GLOWSTONE.getDefaultState();
+        this.visualisationBlock = Blocks.PACKED_ICE.getDefaultState();
     }
 
     @Override
@@ -172,10 +173,10 @@ public class DebugPathVisualisation extends EntityAITemplate {
     }
 
     public static void initDebugPathVisualisation(final EntityLiving mob) {
-        // TODO
-        if (true) {
-            return;
-        }
+//        // TODO
+//        if (true) {
+//            return;
+//        }
 
         final DebugPathVisualisation task = new DebugPathVisualisation(mob);
         mob.tasks.addTask(task.getTaskPriority(), task);
@@ -187,9 +188,10 @@ public class DebugPathVisualisation extends EntityAITemplate {
     private static final int worldTickInterval = 20;
 
     public static void worldTick(final World world) {
-        if (true) {
-            return;
-        }
+        // TODO
+//        if (true) {
+//            return;
+//        }
 
         if (world.getTotalWorldTime() % worldTickInterval != 0) {
             return;

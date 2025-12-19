@@ -4,6 +4,7 @@ import com.purplerupter.bacchanalianmobs.content.items.*;
 import com.purplerupter.bacchanalianmobs.content.items.hp.LivingHeart;
 import com.purplerupter.bacchanalianmobs.content.items.hp.RoughLivingHeart;
 import com.purplerupter.bacchanalianmobs.etc.CommonConfig;
+import com.purplerupter.bacchanalianmobs.innovationai.pathfinding.navdata.debug.ItemDebugFeather;
 import com.purplerupter.bacchanalianmobs.lords.debug.DebugItemLord;
 import net.minecraft.item.Item;
 
@@ -22,6 +23,8 @@ public class ItemsAll {
 
     public static final DebugItemLord DEBUG_ITEM_LORD = new DebugItemLord();
 
+    public static final ItemDebugFeather DEBUG_FEATHER = new ItemDebugFeather();
+
     public static final List<Item> ALL_ITEMS = new ArrayList<>(Arrays.asList(
             CRYSTAL_TEMPLATE_RAW,
             CRYSTAL_TEMPLATE_CHARGED,
@@ -38,6 +41,10 @@ public class ItemsAll {
         if (CommonConfig.ingameDebug && CommonConfig.enableLordsModule) {
 //            ALL_ITEMS.add(new DebugItemLord());
             ALL_ITEMS.add(DEBUG_ITEM_LORD);
+        }
+
+        if (CommonConfig.ingameDebug) {
+            ALL_ITEMS.add(DEBUG_FEATHER);
         }
     }
 

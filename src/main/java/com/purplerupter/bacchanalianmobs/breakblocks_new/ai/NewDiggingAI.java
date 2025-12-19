@@ -56,8 +56,8 @@ public class NewDiggingAI extends AsyncEntityAIReaching {
             return false;
         }
 
-//        return true;
-        return this.reachingLauncher.isUnreachable();
+        return true;
+//        return this.reachingLauncher.isUnreachable(); // TODO
     }
 
 //    @Override

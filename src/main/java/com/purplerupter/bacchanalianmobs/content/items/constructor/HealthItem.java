@@ -12,7 +12,7 @@ import net.minecraft.world.World;
 import static com.purplerupter.bacchanalianmobs.content.items.utils.HealthBoostUtils.healPlayer;
 import static com.purplerupter.bacchanalianmobs.content.items.utils.HealthBoostUtils.healthBooster;
 
-public class HealthItem extends BacchanalianItem {
+public class HealthItem extends BacchanalianItemTemplate {
 
     public static final short HEALTH_ITEM_STACK_SIZE = 16;
 

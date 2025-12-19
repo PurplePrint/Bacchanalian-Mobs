@@ -1,19 +1,23 @@
 package com.purplerupter.bacchanalianmobs.features.general.shortleap;
 
 import com.purplerupter.bacchanalianmobs.MutexConstants;
+import com.purplerupter.bacchanalianmobs.reaching.main.EnumReachTargetAI;
+import com.purplerupter.bacchanalianmobs.reaching.main.IReachingMethod;
+import com.purplerupter.bacchanalianmobs.targetselection.ITargetAndReaching;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.pathfinding.Path;
 import net.minecraft.pathfinding.PathNavigateGround;
+import net.minecraft.server.MinecraftServer;
 
 import javax.annotation.Nullable;
 import java.util.Random;
 
 import static com.purplerupter.bacchanalianmobs.aiutils.target.LawfulTarget.lawfulTarget;
 
-public class ShortLeapAI extends EntityAIBase {
+public class ShortLeapAI extends EntityAIBase implements IReachingMethod {
 //    public static final int TASK_PRIORITY = 4;
 //    public static final int TASK_PRIORITY = 0;
     public static final int TASK_PRIORITY = 1;
@@ -35,6 +39,8 @@ public class ShortLeapAI extends EntityAIBase {
     private boolean forceToLeap = false;
     private boolean restricted = false;
 
+    private boolean reachingDisabledOnTargetChange = false;
+
     public ShortLeapAI(
             final EntityLiving mob, final short minimumInterval, final short maximumInterval,
             final byte chancePerSecond, final double minimumDistanceToTarget, final double leapDistance
@@ -54,6 +60,10 @@ public class ShortLeapAI extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
+        if (this.reachingDisabledOnTargetChange) {
+            return false;
+        }
+
         if (this.forceToLeap) {
             return true;
         }
@@ -69,6 +79,10 @@ public class ShortLeapAI extends EntityAIBase {
     }
 
     private boolean condition() {
+        if (this.reachingDisabledOnTargetChange) {
+            return false;
+        }
+
         if (this.forceToLeap) {
             return true;
         }
@@ -100,6 +114,10 @@ public class ShortLeapAI extends EntityAIBase {
 
     @Override
     public boolean shouldContinueExecuting() {
+        if (this.reachingDisabledOnTargetChange) {
+            return false;
+        }
+
         if (this.mob.ticksExisted % 20 == 0) {
             this.shouldContinueCached = condition();
         }
@@ -225,20 +243,33 @@ public class ShortLeapAI extends EntityAIBase {
         this.shouldContinueCached = false;
         resetTimer();
         stopForceLeaping();
+//        this.reachingDisabledOnTargetChange = false; // TODO нужно ли?
     }
 
     public static void startLeap(final EntityLiving mob) {
-        for (final EntityAITasks.EntityAITaskEntry entry : mob.tasks.taskEntries) {
-            if (entry.action instanceof ShortLeapAI) {
-                ((ShortLeapAI) entry.action).startLeap();
+        startLeap(mob, mob.getServer());
+    }
+
+    public static void startLeap(final EntityLiving mob, final MinecraftServer server) {
+        server.addScheduledTask(() -> {
+
+            if (!((ITargetAndReaching) mob).getReachingLauncher().isReachingAllowed()) {
                 return;
             }
-        }
+            for (final EntityAITasks.EntityAITaskEntry entry : mob.tasks.taskEntries) {
+                if (entry.action instanceof ShortLeapAI) {
+                    ((ShortLeapAI) entry.action).startLeap();
+                    return;
+                }
+            }
+
+        });
     }
 
     public void startLeap() {
         this.forceToLeap = true;
         this.shouldContinueCached = true;
+        this.reachingDisabledOnTargetChange = false;
     }
 
     public void stopForceLeaping() {
@@ -251,5 +282,15 @@ public class ShortLeapAI extends EntityAIBase {
 
     private void resetShouldContinueCached() {
         this.shouldContinueCached = false;
+    }
+
+    @Override
+    public EnumReachTargetAI getVariant() {
+        return EnumReachTargetAI.SHORT_LEAP;
+    }
+
+    @Override
+    public void stopAdvancedReaching() {
+        this.reachingDisabledOnTargetChange = true;
     }
 }
