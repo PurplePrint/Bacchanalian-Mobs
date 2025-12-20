@@ -14,7 +14,10 @@
 		"EntityLivingMixin$AttackTarget",
 		"ExplosionMixin",
 		"ChunkMixin$DataProvider",
-		"EBSMixin$DataProvider"
+		"EBSMixin$DataProvider",
+		"EntityLivingMixin$CustomNavigator",
+		"EntityMixin$CustomNavigator",
+		"MixinEntityAITempt"
 	],
 	"server": [],
 	"client": []

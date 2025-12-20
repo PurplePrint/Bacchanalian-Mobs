@@ -58,6 +58,11 @@ public class SetCustomNavigator {
     }
 
     public static void setCustomNavigator(final EntityLiving mob, final boolean asyncMode, final @Nullable CustomMobBreaking breaking) {
+        // Уже назначаю навигатор через миксин
+        if (true) {
+            return;
+        }
+
         final Class<? extends PathNavigate> navClass = mob.getNavigator().getClass();
 
         if (PrototypeNavigator.class.isAssignableFrom(navClass)) {
@@ -67,17 +72,17 @@ public class SetCustomNavigator {
             return;
         }
 
-        String navTag = "NAVIGATOR"; // TODO from constant
+//        String navTag = "NAVIGATOR"; // TODO from constant
 
         // TODO temporary
         if (true) {
             mob.navigator = new PrototypeNavigator(
                     EntityLivingDataProvider.getProvider(mob),
                     WorldDataProvider.getProvider(mob.world),
-                    navClass,
-                    mob.getEntityData().hasKey(navTag)
-                            ? mob.getEntityData().getCompoundTag(navTag)
-                            : null
+                    navClass
+//                    mob.getEntityData().hasKey(navTag)
+//                            ? mob.getEntityData().getCompoundTag(navTag)
+//                            : null
             );
             return;
         }

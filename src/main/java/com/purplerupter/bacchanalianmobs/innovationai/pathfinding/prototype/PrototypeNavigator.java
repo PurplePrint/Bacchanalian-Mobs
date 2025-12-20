@@ -5,6 +5,8 @@ import com.purplerupter.bacchanalianmobs.aaalib.provider.entity.EntityLivingData
 import com.purplerupter.bacchanalianmobs.aaalib.provider.world.WorldDataProvider;
 import com.purplerupter.bacchanalianmobs.innovationai.pathfinding.path.PathContainer;
 import com.purplerupter.bacchanalianmobs.innovationai.pathfinding.util.IAdvancedNavigator;
+import com.purplerupter.bacchanalianmobs.innovationai.pathfinding.util.INavSerializerGetter;
+import com.purplerupter.bacchanalianmobs.innovationai.pathfinding.util.INavigatorSerializer;
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.pathfinding.Path;
@@ -12,6 +14,7 @@ import net.minecraft.pathfinding.PathFinder;
 import net.minecraft.pathfinding.PathNavigate;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -29,6 +32,8 @@ public class PrototypeNavigator extends PathNavigate implements IAdvancedNavigat
 
     // TODO разделение на кэшированный и актуальный Entity для многопотока
     private final EntityLivingDataProvider entity;
+
+    private INavigatorSerializer serializer;
 
     // Data storages
 
@@ -49,28 +54,30 @@ public class PrototypeNavigator extends PathNavigate implements IAdvancedNavigat
      */
 
 
-    public PrototypeNavigator(
-            EntityLivingDataProvider entity, WorldDataProvider world, Class<? extends PathNavigate> similarNavigatorClass
-    ) {
-        this(entity, world, similarNavigatorClass, null);
-    }
+//    public PrototypeNavigator(
+//            EntityLivingDataProvider entity, WorldDataProvider world, Class<? extends PathNavigate> similarNavigatorClass
+//    ) {
+//        this(entity, world, similarNavigatorClass, null);
+//    }
 
     public PrototypeNavigator(
-            EntityLivingDataProvider entity, WorldDataProvider world, Class<? extends PathNavigate> similarNavigatorClass,
-            @Nullable NBTTagCompound savedNavigator // Не null, если восстановление из NBT
+            EntityLivingDataProvider entity, WorldDataProvider world, Class<? extends PathNavigate> similarNavigatorClass
     ) {
         super(entity.getActualEntity(), world.getActualWorldObj());
         this.world = world;
         this.entity = entity;
         this.setSimilarNavigatorClass(similarNavigatorClass);
 
-        if (savedNavigator != null) {
-            restoreFromNBT(savedNavigator);
-        }
+        INavSerializerGetter serializerGetter = (INavSerializerGetter) entity.getActualEntity();
+        addLinkToSerializer(serializerGetter.getSerializer());
     }
 
-    protected void restoreFromNBT(NBTTagCompound savedNavigator) {
-        // TODO
+    private void addLinkToSerializer(INavigatorSerializer serializer) {
+        /*
+        Сохраняем ссылку на сериализатор. Применить данные из него можно будет потом,
+        когда 'Entity#readEntityFromNBT()' заполнит его данными (до этого он будет пустым)
+         */
+        this.serializer = serializer;
     }
 
 
@@ -228,6 +235,45 @@ public class PrototypeNavigator extends PathNavigate implements IAdvancedNavigat
         return false;
     }
 
+    /**
+     * Сохранить данные навигатора в NBT
+     */
+    @Override
+    public NBTTagCompound serializeNBT() {
+        // TODO remove debug
+        NBTTagCompound test = new NBTTagCompound();
+//        test.setString("test", "YAAAAAAY");
+        test.setLong("temp_debug_time", this.world.getActualWorldObj().getTotalWorldTime());
+        return test;
+    }
 
-    //
+    private long tempDebug_WorldTime = 0;
+
+    /**
+     * Прочитать данные навигатора из NBT
+     */
+    @Override
+    public void deserializeNBT(NBTTagCompound nbt) {
+        // TODO
+        // TODO remove debug
+        this.tempDebug_WorldTime = nbt.getLong("temp_debug_time");
+        System.err.println("Serialization debug: " + this.tempDebug_WorldTime);
+    }
+
+    /**
+     * Обновить данные навигатора когда сущность его владелец меняет измерение.
+     */
+    @Override
+    public void onDimensionChange(World newDimension) {
+        // TODO
+        // TODO remove debug
+        this.world = WorldDataProvider.getProvider(newDimension);
+        this.tempDebug_WorldTime = this.world.getActualWorldObj().getTotalWorldTime();
+    }
+
+//    @Override
+//    public NBTTagCompound getSavedNBT() {
+//        // Этот метод не используется для самого навигатора
+//        return null;
+//    }
 }

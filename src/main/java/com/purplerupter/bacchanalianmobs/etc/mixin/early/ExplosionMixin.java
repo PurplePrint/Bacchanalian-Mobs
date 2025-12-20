@@ -16,7 +16,8 @@ public class ExplosionMixin implements ICustomExplosion {
 
     @Unique
     private Class<? extends EntityLiving> nonDestructive$sapperClass;
-    @Unique private boolean nonDestructive$noDamageToMonsters = false;
+    @Unique
+    private boolean nonDestructive$noDamageToMonsters = false;
 
     @Override
     public void setSapperClass(Class<? extends EntityLiving> clazz) {
